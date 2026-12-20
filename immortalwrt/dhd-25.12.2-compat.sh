@@ -38,6 +38,36 @@ if duplicate_quectel.exists():
     shutil.rmtree(duplicate_quectel)
     print(f"removed duplicate provider: {duplicate_quectel}")
 
+# DHDAXCW's bundled dhdaxcw-app tree still ships libmbim 1.30.0.  Because
+# in-tree packages take precedence over the same-named feed package, that
+# old copy shadows feeds/packages/libs/libmbim (1.32.0).  ModemManager 1.24.0
+# requires mbim-glib >= 1.32.0, so sync the bundled recipe with the v25.12.2
+# feed recipe (same source URL/options, only version/release/hash differ).
+patch_once(
+    "package/community/dhdaxcw-app/libmbim/Makefile",
+    "PKG_VERSION:=1.30.0\n"
+    "PKG_RELEASE:=2\n"
+    "\n"
+    "PKG_SOURCE_PROTO:=git\n"
+    "PKG_SOURCE_URL:=https://gitlab.freedesktop.org/mobile-broadband/libmbim.git\n"
+    "PKG_SOURCE_VERSION:=$(PKG_VERSION)\n"
+    "PKG_MIRROR_HASH:=0ff9212138eb68c2e33ad9220aa64df2e9a0da86f03dd02bf6d4cf02bcd95a68\n",
+    "PKG_VERSION:=1.32.0\n"
+    "PKG_RELEASE:=1\n"
+    "\n"
+    "PKG_SOURCE_PROTO:=git\n"
+    "PKG_SOURCE_URL:=https://gitlab.freedesktop.org/mobile-broadband/libmbim.git\n"
+    "PKG_SOURCE_VERSION:=$(PKG_VERSION)\n"
+    "PKG_MIRROR_HASH:=75720195b8beb8bfaf75495dd54ef9b9674aa5152c749ae52ca426b315a5c191\n",
+    "PKG_VERSION:=1.32.0\n"
+    "PKG_RELEASE:=1\n"
+    "\n"
+    "PKG_SOURCE_PROTO:=git\n"
+    "PKG_SOURCE_URL:=https://gitlab.freedesktop.org/mobile-broadband/libmbim.git\n"
+    "PKG_SOURCE_VERSION:=$(PKG_VERSION)\n"
+    "PKG_MIRROR_HASH:=75720195b8beb8bfaf75495dd54ef9b9674aa5152c749ae52ca426b315a5c191\n",
+)
+
 # Upstream tuic-client 2.1.0 moved its binary into a Cargo workspace and no
 # longer uses the unstable `ip` feature. The old DHD patch targets
 # `tuic-client/src/main.rs`, which no longer exists, so prepare aborts before
