@@ -248,4 +248,34 @@ patch_once(
     "\t--set=llvm.download-ci-llvm=false \\\n",
     "\t--set=llvm.download-ci-llvm=false \\\n",
 )
+
+# The DHD 5G-Modem-Support feed still carries Quectel's pcie_mhi 1.3.8
+# driver against older kernel APIs. Linux 6.12 removed no_llseek (the
+# non-seekable character device uses noop_llseek) and made bus_type.match
+# take a const struct device_driver pointer. Adapt only these API uses so
+# the driver can build on ImmortalWrt 25.12 / Linux 6.12.
+mhi_init = "package/community/5G-Modem-Support/quectel_MHI/src/core/mhi_init.c"
+patch_once(
+    mhi_init,
+    "\t.llseek =\tno_llseek,\n",
+    "\t.llseek =\tnoop_llseek,\n",
+    "\t.llseek =\tnoop_llseek,\n",
+)
+patch_once(
+    mhi_init,
+    "static int mhi_match(struct device *dev, struct device_driver *drv)\n"
+    "{\n"
+    "\tstruct mhi_device *mhi_dev = to_mhi_device(dev);\n"
+    "\tstruct mhi_driver *mhi_drv = to_mhi_driver(drv);\n",
+    "static int mhi_match(struct device *dev,\n"
+    "\t\t     const struct device_driver *drv)\n"
+    "{\n"
+    "\tstruct mhi_device *mhi_dev = to_mhi_device(dev);\n"
+    "\tstruct mhi_driver *mhi_drv = (struct mhi_driver *)to_mhi_driver(drv);\n",
+    "static int mhi_match(struct device *dev,\n"
+    "\t\t     const struct device_driver *drv)\n"
+    "{\n"
+    "\tstruct mhi_device *mhi_dev = to_mhi_device(dev);\n"
+    "\tstruct mhi_driver *mhi_drv = (struct mhi_driver *)to_mhi_driver(drv);\n",
+)
 PY
