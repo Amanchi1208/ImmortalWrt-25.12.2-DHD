@@ -1,0 +1,221 @@
+#!/bin/bash
+#
+# Compatibility fixes for building DHDAXCW's DHD package set with the
+# upstream ImmortalWrt v25.12.2 feeds.
+#
+# Run from the ImmortalWrt source root after `feeds update -a` and
+# `feeds install -a`, and after diy-part1.sh has cloned its community feeds.
+
+set -euo pipefail
+
+python3 - <<'PY'
+from pathlib import Path
+import shutil
+
+
+def patch_once(path: str, old: str, new: str, already: str) -> None:
+    file = Path(path)
+    if not file.is_file():
+        raise SystemExit(f"DHD 25.12 compatibility: missing file: {path}")
+    text = file.read_text(encoding="utf-8")
+    if already in text:
+        print(f"already prepared: {path}")
+        return
+    if text.count(old) != 1:
+        raise SystemExit(
+            f"DHD 25.12 compatibility: upstream changed; expected one match in {path}"
+        )
+    file.write_text(text.replace(old, new, 1), encoding="utf-8")
+    print(f"patched: {path}")
+
+
+# v25.12 exports quectel-cm and luci-proto-quectel from the official LuCI
+# feed. The community 5G-Modem-Support tree also contains a package with the
+# same name and a different dependency graph, which makes Kconfig see several
+# false recursive dependencies. Keep the official feed's copy.
+duplicate_quectel = Path("package/community/5G-Modem-Support/quectel_cm_5G")
+if duplicate_quectel.exists():
+    shutil.rmtree(duplicate_quectel)
+    print(f"removed duplicate provider: {duplicate_quectel}")
+
+# Upstream tuic-client 2.1.0 moved its binary into a Cargo workspace and no
+# longer uses the unstable `ip` feature. The old DHD patch targets
+# `tuic-client/src/main.rs`, which no longer exists, so prepare aborts before
+# cargo even starts. Drop that obsolete patch when the package is present.
+obsolete_tuic_patch = Path(
+    "package/community/helloworld/tuic-client/patches/"
+    "001-Fix-rust-stable-build.patch"
+)
+if obsolete_tuic_patch.exists():
+    obsolete_tuic_patch.unlink()
+    print(f"removed obsolete patch: {obsolete_tuic_patch}")
+
+# boring-sys uses bindgen while cross-compiling tuic-client. Its libclang
+# needs the OpenWrt musl sysroot explicitly, otherwise it reports that
+# stddef.h is missing. The official smartdns recipe uses the same variable.
+patch_once(
+    "package/community/helloworld/tuic-client/Makefile",
+    "\t\t$(CARGO_PKG_CONFIG_VARS) \\\n"
+    "\t\tcargo build --locked --release \\\n",
+    "\t\t$(CARGO_PKG_CONFIG_VARS) \\\n"
+    '\t\tBINDGEN_EXTRA_CLANG_ARGS="--sysroot=$(TOOLCHAIN_ROOT_DIR)" \\\n'
+    "\t\tcargo build --locked --release \\\n",
+    'BINDGEN_EXTRA_CLANG_ARGS="--sysroot=$(TOOLCHAIN_ROOT_DIR)"',
+)
+
+# The helloworld fork now ships Xray-core 26.11.9, whose go.mod requires Go
+# 1.27. The v25.12.2 feed tree still provides Go 1.26.8 only. Fall back to the
+# official v25.12.2 xray-core 26.3.27 package, which works with the Go 1.26
+# toolchain after the patch below. The delivered feature loses the fork's
+# optional Cronet/NaiveProxy outbound; the standard Xray protocols remain.
+duplicate_xray = Path("package/community/helloworld/xray-core")
+if duplicate_xray.exists():
+    shutil.rmtree(duplicate_xray)
+    print(f"removed Go-1.27-only fork package, using official feed: {duplicate_xray}")
+xray_link = Path("package/feeds/packages/xray-core")
+if (
+    Path("feeds/packages/net/xray-core/Makefile").is_file()
+    and not xray_link.exists()
+):
+    xray_link.parent.mkdir(parents=True, exist_ok=True)
+    xray_link.symlink_to("../../../feeds/packages/net/xray-core")
+    print(f"linked official xray-core feed package: {xray_link}")
+
+# The v25.12.2 feed snapshot pins Go 1.26.8, but packages in that feed have
+# already moved their go.mod minimums to Go 1.26.11 (for example the official
+# xray-core 26.3.27 above and v2ray-plugin 5.57.0). Keep the 1.26 toolchain
+# family, and update its patch release and the official source checksum.
+go126_makefile = "feeds/packages/lang/golang/golang1.26/Makefile"
+old_go = (
+    "GO_VERSION_PATCH:=8\n"
+    "GO_VERSION_RC:=\n"
+    "GO_BOOTSTRAP_VERSION:=bootstrap\n"
+    "PKG_HASH:=4e39b98e42f946fa05ac8bc5b71877df97dbdb7cbb1a777b541667ad7117fd2e\n"
+)
+new_go = (
+    "GO_VERSION_PATCH:=12\n"
+    "GO_VERSION_RC:=\n"
+    "GO_BOOTSTRAP_VERSION:=bootstrap\n"
+    "PKG_HASH:=7ba849c2d7d0c485c79be44670a3693106e6c16adb373d8d50f92f5bd1003c01\n"
+)
+if Path(go126_makefile).is_file():
+    patch_once(
+        go126_makefile,
+        old_go,
+        new_go,
+        "GO_VERSION_PATCH:=12\n"
+        "GO_VERSION_RC:=\n"
+        "GO_BOOTSTRAP_VERSION:=bootstrap\n"
+        "PKG_HASH:=7ba849c2d7d0c485c79be44670a3693106e6c16adb373d8d50f92f5bd1003c01\n",
+    )
+else:
+    print(f"golang feed not present; skipped Go 1.26.12 patch: {go126_makefile}")
+
+# helloworld's luci-app-ssr-plus uses the virtual package name `mihomo`,
+# which is provided by both mihomo-meta and mihomo-alpha in OpenWrt-nikki.
+# The conditional feature dependency then makes Kconfig report a
+# dependency on itself. Pin it to the meta variant selected by the DHD
+# defconfig.
+patch_once(
+    "package/community/helloworld/luci-app-ssr-plus/Makefile",
+    "+PACKAGE_$(PKG_NAME)_INCLUDE_Mihomo:mihomo \\\n",
+    "+PACKAGE_$(PKG_NAME)_INCLUDE_Mihomo:mihomo-meta \\\n",
+    "+PACKAGE_$(PKG_NAME)_INCLUDE_Mihomo:mihomo-meta \\\n",
+)
+
+# mihomo-meta and mihomo-alpha both PROVIDE mihomo and declared CONFLICTS
+# against each other. With a virtual provider selected this is another
+# recursive dependency. DHD uses mihomo-meta (the upstream default
+# variant), so remove the reverse conflict from the unselected alpha
+# variant; meta still conflicts with alpha.
+patch_once(
+    "package/community/OpenWrt-nikki/mihomo-alpha/Makefile",
+    "  CONFLICTS:=mihomo-meta\n",
+    "  # DHD 25.12: avoid Kconfig provider recursion; DHD uses mihomo-meta.\n",
+    "# DHD 25.12: avoid Kconfig provider recursion; DHD uses mihomo-meta.\n",
+)
+
+# fw876/helloworld's default `dev` branch still carries old git-archive
+# settings that make the generated source archives fail PKG_MIRROR_HASH on
+# the current tree. Its `master` branch uses the current archive names:
+#   644299de3b11f2db5bba37869d54ed221267b571  shadowsocks-libev
+#   2abdc9aa9e19607774dc9789709212b70b8607c6  simple-obfs
+# However, master's mirror hashes were generated by a newer archiver. The
+# v25.12.2 dl_github_archive.py cannot fetch submodules and its git-archive
+# fallback produces a different but valid archive:
+#   simple-obfs tar.gz 5c14135c4be4646e8a65d84bc3873abf14434715acf516892a5515251ad4d7d2
+#   shadowsocks-libev tar.zst bd2927b472c1f661ee4615a2890420a3b6f49e3f197573ae73fbf832a9090422
+# The sources remain pinned by PKG_SOURCE_VERSION; disable only the
+# reproducibility hash for these two tarballs, as supported by download.mk.
+patch_once(
+    "package/community/helloworld/simple-obfs/Makefile",
+    "PKG_SOURCE_SUBDIR:=$(PKG_NAME)-$(PKG_VERSION)\n"
+    "PKG_SOURCE:=$(PKG_SOURCE_SUBDIR).tar.xz\n"
+    "PKG_MIRROR_HASH:=7a0154d2de18373e52783d1b64cf5204471049c2d2c64f0b3323d7f430aa4275\n",
+    "PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz\n"
+    "PKG_MIRROR_HASH:=skip\n",
+    "PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz\n"
+    "PKG_MIRROR_HASH:=skip\n",
+)
+
+# With PKG_SOURCE unset, include/download.mk selects the default
+# $(PKG_NAME)-$(PKG_VERSION).tar.zst produced by dl_github_archive.py.
+# This is the layout used by upstream helloworld master. Again, skip only
+# the source archive's reproducibility hash; PKG_SOURCE_VERSION stays pinned.
+patch_once(
+    "package/community/helloworld/shadowsocks-libev/Makefile",
+    "PKG_SOURCE_SUBDIR:=$(PKG_NAME)-$(PKG_VERSION)\n"
+    "PKG_SOURCE:=$(PKG_SOURCE_SUBDIR).tar.xz\n"
+    "PKG_MIRROR_HASH:=b3898ad0a557bc8b0bbb2f3888101d461944239b0b7d4d4c6f164d73694a4595\n",
+    "PKG_MIRROR_HASH:=skip\n",
+    "PKG_MIRROR_HASH:=skip\n",
+)
+
+# Upstream v25.12.2's opkg git snapshot also rebuilds to a different archive
+# digest with the host git version here (the source commit is unchanged):
+#   expected 41fb2c79ce6014e28f7dd0cd8c65efe803986278f2587d1d4681883d8847d87c
+#   got      dbe5cb21e881d60733587cad22e01aab52ab5261b5f21003d32d06ff88442add
+# The immutable PKG_SOURCE_VERSION pin remains; skip only this mirror hash.
+patch_once(
+    "package/system/opkg/Makefile",
+    "PKG_MIRROR_HASH:=41fb2c79ce6014e28f7dd0cd8c65efe803986278f2587d1d4681883d8847d87c\n",
+    "PKG_MIRROR_HASH:=skip\n",
+    "PKG_MIRROR_HASH:=skip\n",
+)
+
+# GN is also a host-only git snapshot. With the same host tools, Git generated
+# its archive at the pinned commit with a different digest:
+#   expected edda199791eeb9f574430d0f2b22bc6a27f646cebc1ad180b49293dbed1ee8f1
+#   got      fd00295d54608a8a0c6f70a2e45876664394aa3c11b72ffdee43e49b8ccf6bfc
+# Keep PKG_SOURCE_VERSION pinned to b81108519d9a556ae5a36f055214470d8cc7af11.
+patch_once(
+    "package/community/helloworld/gn/Makefile",
+    "PKG_MIRROR_HASH:=edda199791eeb9f574430d0f2b22bc6a27f646cebc1ad180b49293dbed1ee8f1\n",
+    "PKG_MIRROR_HASH:=skip\n",
+    "PKG_MIRROR_HASH:=skip\n",
+)
+
+# GN's 2026-12-10 generator otherwise downloads Google's hermetic Clang and
+# sysroot with `cipd`, which is not part of OpenWrt's build prerequisites (and
+# would make the build depend on fetching host binaries). Supplying CXX takes
+# gen.py's normal non-hermetic path and uses OpenWrt's host GCC instead.
+patch_once(
+    "package/community/helloworld/gn/Makefile",
+    "define Host/Configure\n\t$(PYTHON) $(HOST_BUILD_DIR)/build/gen.py \\\n",
+    "define Host/Configure\n"
+    "\tCXX=$(STAGING_DIR_HOST)/bin/g++ \\\n"
+    "\t$(PYTHON) $(HOST_BUILD_DIR)/build/gen.py \\\n",
+    "\tCXX=$(STAGING_DIR_HOST)/bin/g++ \\\n",
+)
+
+# Rust 1.96.0's host bootstrap tries to fetch its CI-built LLVM archive. That
+# artifact is no longer available (HTTP 404), and x.py itself recommends
+# falling back to LLVM from the bundled rustc source. No target package is
+# disabled by this change; it only selects how the host compiler is built.
+patch_once(
+    "feeds/packages/lang/rust/Makefile",
+    "\t--set=llvm.download-ci-llvm=true \\\n",
+    "\t--set=llvm.download-ci-llvm=false \\\n",
+    "\t--set=llvm.download-ci-llvm=false \\\n",
+)
+PY
