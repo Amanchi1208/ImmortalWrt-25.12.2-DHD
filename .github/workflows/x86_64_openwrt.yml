@@ -2,6 +2,11 @@ name: immortalwrt_x86_64
 
 on:
   workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: 'Reuse dhd-stage1-checkpoint from this completed run (empty = build stage 1)'
+        required: false
+        type: string
 
 env:
   REPO_URL: https://github.com/immortalwrt/immortalwrt
@@ -16,6 +21,7 @@ env:
 jobs:
   bootstrap:
     name: bootstrap-tools-toolchain-kernel
+    if: ${{ inputs.artifact_run_id == '' }}
     runs-on: ubuntu-latest
     steps:
     - name: Maximize build space
@@ -114,6 +120,7 @@ jobs:
   packages:
     name: packages-image
     needs: bootstrap
+    if: ${{ always() && !cancelled() && (inputs.artifact_run_id != '' || needs.bootstrap.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
     - name: Maximize build space
@@ -175,11 +182,18 @@ jobs:
       with:
         name: dhd-stage1-checkpoint
         path: dhd-checkpoint
+        run-id: ${{ inputs.artifact_run_id || github.run_id }}
+        github-token: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Restore bootstrap checkpoint
       run: |
         cd "$GITHUB_WORKSPACE"
         ls -lh dhd-checkpoint/dhd-stage1.tar.zst
+        # The fresh checkout/feed downloads are newer than the archived stamps.
+        # Make would then rebuild all of tools/toolchain despite restoring the
+        # checkpoint.  Backdate only the freshly-created source tree, then let
+        # tar restore the original mtimes of build_dir/staging_dir from stage 1.
+        find openwrt -exec touch -h -d '2000-01-01 00:00:00 UTC' {} +
         tar --zstd -xf dhd-checkpoint/dhd-stage1.tar.zst -C "$GITHUB_WORKSPACE"
         df -h .
         echo "checkpoint restored: $(date -Is)"
