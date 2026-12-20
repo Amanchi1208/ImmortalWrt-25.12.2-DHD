@@ -93,16 +93,20 @@ jobs:
     - name: Pack bootstrap checkpoint
       run: |
         cd "$GITHUB_WORKSPACE"
+        df -h "$GITHUB_WORKSPACE"
         du -sh openwrt/build_dir openwrt/staging_dir openwrt/bin
-        tar --exclude='openwrt/dl' --exclude='openwrt/tmp' --exclude='openwrt/.git' -I 'zstd -T0 -10' -cf /tmp/dhd-stage1.tar.zst openwrt/staging_dir openwrt/build_dir openwrt/bin openwrt/.config
-        ls -lh /tmp/dhd-stage1.tar.zst
-        zstd -t /tmp/dhd-stage1.tar.zst
+        # /tmp is on the small root LV (only ~512 MiB reserved).  Keep the
+        # checkpoint on the large workspace LV created by maximize-build-space.
+        tar --exclude='openwrt/dl' --exclude='openwrt/tmp' --exclude='openwrt/.git' -I 'zstd -T0 -3' -cf "$GITHUB_WORKSPACE/dhd-stage1.tar.zst" openwrt/staging_dir openwrt/build_dir openwrt/bin openwrt/.config
+        ls -lh "$GITHUB_WORKSPACE/dhd-stage1.tar.zst"
+        zstd -t "$GITHUB_WORKSPACE/dhd-stage1.tar.zst"
+        df -h "$GITHUB_WORKSPACE"
 
     - name: Save bootstrap checkpoint
       uses: actions/upload-artifact@v4
       with:
         name: dhd-stage1-checkpoint
-        path: /tmp/dhd-stage1.tar.zst
+        path: dhd-stage1.tar.zst
         compression-level: 0
         if-no-files-found: error
         retention-days: 3
@@ -170,13 +174,13 @@ jobs:
       uses: actions/download-artifact@v4
       with:
         name: dhd-stage1-checkpoint
-        path: /tmp/dhd-checkpoint
+        path: dhd-checkpoint
 
     - name: Restore bootstrap checkpoint
       run: |
         cd "$GITHUB_WORKSPACE"
-        ls -lh /tmp/dhd-checkpoint/dhd-stage1.tar.zst
-        tar --zstd -xf /tmp/dhd-checkpoint/dhd-stage1.tar.zst -C "$GITHUB_WORKSPACE"
+        ls -lh dhd-checkpoint/dhd-stage1.tar.zst
+        tar --zstd -xf dhd-checkpoint/dhd-stage1.tar.zst -C "$GITHUB_WORKSPACE"
         df -h .
         echo "checkpoint restored: $(date -Is)"
 
