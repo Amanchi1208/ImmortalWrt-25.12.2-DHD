@@ -9,16 +9,14 @@ env:
   CONFIG_FILE: immortalwrt/x86_64/defconfig
   DIY_P1_SH: immortalwrt/diy-part1.sh
   DIY_P2_SH: immortalwrt/diy-part2.sh
-  UPLOAD_FIRMWARE: true
-  UPLOAD_RELEASE: true
   TZ: Asia/Shanghai
   OPENWRT_NAME: immortalwrt
   OPENWRT_NAME1: x86_64
 
 jobs:
-  build:
+  bootstrap:
+    name: bootstrap-tools-toolchain-kernel
     runs-on: ubuntu-latest
-
     steps:
     - name: Maximize build space
       uses: easimon/maximize-build-space@master
@@ -29,117 +27,177 @@ jobs:
         remove-android: 'true'
         remove-haskell: 'true'
         remove-codeql: 'true'
-        
+
     - name: Check out the project branch
       uses: actions/checkout@main
       with:
-          fetch-depth: 0
-          
-    - name: Clean build caches
-      run: |
-        echo "Cleaning previous build artifacts and caches..."
-        sudo rm -rf $GITHUB_WORKSPACE/openwrt || true
-        sudo rm -rf $RUNNER_TEMP/* || true
-        sudo rm -rf $RUNNER_TOOL_CACHE/* || true
-        sudo apt-get -qq clean || true
-        sudo rm -rf /var/lib/apt/lists/* || true
-        rm -rf ~/.cache/* || true
-        echo "Cache cleanup complete."
+        fetch-depth: 0
 
-    - name: Initialize the compilation environment
+    - name: Install build dependencies
       env:
         DEBIAN_FRONTEND: noninteractive
       run: |
-        ( sudo -E apt-get -qq update
+        sudo -E apt-get -qq update
         sudo -E apt-get -qq install build-essential clang flex g++ gawk gcc-multilib gettext \
-        git libncurses5-dev libssl-dev python3-distutils rsync unzip zlib1g-dev swig libpython3-dev aria2 jq subversion qemu-utils ccache rename libelf-dev
+          git libncurses5-dev libssl-dev python3-distutils rsync unzip zlib1g-dev swig libpython3-dev \
+          aria2 jq subversion qemu-utils ccache rename libelf-dev zstd
         sudo -E apt-get -qq purge azure-cli ghc* zulu* hhvm llvm* firefox powershell openjdk* dotnet* google* mysql* php* android* rename speedtest-cli
         sudo rm -rf /etc/apt/sources.list.d/* /usr/share/dotnet /usr/local/lib/android /opt/ghc
         sudo -E apt-get -qq autoremove --purge
-        sudo -E apt-get -qq clean ) &
+        sudo -E apt-get -qq clean
         sudo timedatectl set-timezone "$TZ"
-        
-    - name: Initialize Environment and Display System Info
+
+    - name: Display system information
       env:
         DEBIAN_FRONTEND: noninteractive
       run: |
         chmod +x $OPENWRT_NAME/*.sh
         $GITHUB_WORKSPACE/$OPENWRT_NAME/system-Information.sh
-        
-    - name: Download firmware source code
-      run: |
-        git clone --depth 1 $REPO_URL -b $REPO_BRANCH openwrt
 
-    - name: Update & install feeds
+    - name: Download firmware source code
+      run: git clone --depth 1 $REPO_URL -b $REPO_BRANCH openwrt
+
+    - name: Update and install feeds
       working-directory: ./openwrt
       run: |
         ./scripts/feeds update -a
         ./scripts/feeds install -a
-        
-    - name: Load feeds.conf.default
+
+    - name: Run DHD feed hook
       run: |
         chmod +x $OPENWRT_NAME/*.sh
         cd openwrt
         $GITHUB_WORKSPACE/$DIY_P1_SH
 
-    - name: Load config
+    - name: Load DHD config and patches
       run: |
         [ -e "$CONFIG_FILE" ] && cat "$CONFIG_FILE" > openwrt/.config
-        chmod +x $OPENWRT_NAME/*.sh && cd openwrt
+        chmod +x $OPENWRT_NAME/*.sh
+        cd openwrt
         $GITHUB_WORKSPACE/$DIY_P2_SH
 
-    - name: Download the installation package
-      id: package
+    - name: Download source archives
       run: |
         cd openwrt
         make defconfig
-        cat .config
         make download -j$(nproc)
-        find dl -size -1024c -exec ls -l {} \;
-        find dl -size -1024c -exec rm -f {} \;
-             
-    - name: Compile the firmware
-      id: compile
+
+    - name: Build tools, toolchain, and kernel
       run: |
         cd openwrt
-        echo -e "$(nproc) thread compile"
-        make -j$(nproc) || make -j1 || make -j1 V=s
-        echo "date1=$(date +'%Y.%m.%d')" >> $GITHUB_ENV
-        echo "date2=$(date "+%Y年%m月%d日")" >> $GITHUB_ENV
-        echo "status=success" >> $GITHUB_OUTPUT
+        echo "bootstrap with $(nproc) jobs: $(date -Is)"
+        make -j$(nproc) tools/compile
+        echo "tools done: $(date -Is)"
+        make -j$(nproc) toolchain/compile
+        echo "toolchain done: $(date -Is)"
+        make -j$(nproc) target/linux/compile
+        echo "kernel done: $(date -Is)"
 
-    - name: Organize and Rename Files
-      id: organize
-      if: ${{ env.UPLOAD_FIRMWARE == 'true' && !cancelled() }}
+    - name: Pack bootstrap checkpoint
       run: |
-        cd openwrt/bin/targets/x86/64
-        rm -rf packages *rootfs.tar.gz *rootfs.img.gz *combined.img.gz *.bin *.config *.buildinfo *.json sha256sums *.manifest
-        echo "FIRMWARE=$PWD" >> $GITHUB_ENV
-        echo "status=success" >> $GITHUB_OUTPUT
-        
-    - name: Upload the firmware to github
-      uses: actions/upload-artifact@main
-      if: steps.organize.outputs.status == 'success' && !cancelled()
+        cd "$GITHUB_WORKSPACE"
+        du -sh openwrt/build_dir openwrt/staging_dir openwrt/bin
+        tar --exclude='openwrt/dl' --exclude='openwrt/tmp' --exclude='openwrt/.git' -I 'zstd -T0 -10' -cf /tmp/dhd-stage1.tar.zst openwrt/staging_dir openwrt/build_dir openwrt/bin openwrt/.config
+        ls -lh /tmp/dhd-stage1.tar.zst
+        zstd -t /tmp/dhd-stage1.tar.zst
+
+    - name: Save bootstrap checkpoint
+      uses: actions/upload-artifact@v4
       with:
-        name: ${{ env.date1 }}_${{ env.OPENWRT_NAME }}_${{ env.OPENWRT_NAME1 }}
-        path: ${{ env.FIRMWARE }}
+        name: dhd-stage1-checkpoint
+        path: /tmp/dhd-stage1.tar.zst
+        compression-level: 0
+        if-no-files-found: error
+        retention-days: 3
 
-    - name: Generate release tags
-      id: tag
-      if: env.UPLOAD_RELEASE == 'true' && !cancelled()
-      run: |
-        echo "release_tag=${{ env.date2 }}" >> $GITHUB_OUTPUT
-        touch release.txt
-        echo "📥 固件下载" >> release.txt
-        echo "status=success" >> $GITHUB_OUTPUT
-        
-    - name: Publish to release
-      uses: softprops/action-gh-release@v1
-      if: steps.tag.outputs.status == 'success' && !cancelled()
+  packages:
+    name: packages-image
+    needs: bootstrap
+    runs-on: ubuntu-latest
+    steps:
+    - name: Maximize build space
+      uses: easimon/maximize-build-space@master
+      with:
+        root-reserve-mb: 512
+        swap-size-mb: 1024
+        remove-dotnet: 'true'
+        remove-android: 'true'
+        remove-haskell: 'true'
+        remove-codeql: 'true'
+
+    - name: Check out the project branch
+      uses: actions/checkout@main
+      with:
+        fetch-depth: 0
+
+    - name: Install build dependencies
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        DEBIAN_FRONTEND: noninteractive
+      run: |
+        sudo -E apt-get -qq update
+        sudo -E apt-get -qq install build-essential clang flex g++ gawk gcc-multilib gettext \
+          git libncurses5-dev libssl-dev python3-distutils rsync unzip zlib1g-dev swig libpython3-dev \
+          aria2 jq subversion qemu-utils ccache rename libelf-dev zstd
+        sudo -E apt-get -qq purge azure-cli ghc* zulu* hhvm llvm* firefox powershell openjdk* dotnet* google* mysql* php* android* rename speedtest-cli
+        sudo rm -rf /etc/apt/sources.list.d/* /usr/share/dotnet /usr/local/lib/android /opt/ghc
+        sudo -E apt-get -qq autoremove --purge
+        sudo -E apt-get -qq clean
+        sudo timedatectl set-timezone "$TZ"
+
+    - name: Download firmware source code
+      run: git clone --depth 1 $REPO_URL -b $REPO_BRANCH openwrt
+
+    - name: Update and install feeds
+      working-directory: ./openwrt
+      run: |
+        ./scripts/feeds update -a
+        ./scripts/feeds install -a
+
+    - name: Run DHD feed hook
+      run: |
+        chmod +x $OPENWRT_NAME/*.sh
+        cd openwrt
+        $GITHUB_WORKSPACE/$DIY_P1_SH
+
+    - name: Load DHD config and patches
+      run: |
+        [ -e "$CONFIG_FILE" ] && cat "$CONFIG_FILE" > openwrt/.config
+        chmod +x $OPENWRT_NAME/*.sh
+        cd openwrt
+        $GITHUB_WORKSPACE/$DIY_P2_SH
+
+    - name: Download source archives
+      run: |
+        cd openwrt
+        make defconfig
+        make download -j$(nproc)
+
+    - name: Download bootstrap checkpoint
+      uses: actions/download-artifact@v4
       with:
-        files: ${{ env.FIRMWARE }}/*
-        name: ${{ env.date3 }}
-        tag_name: ${{ steps.tag.outputs.release_tag }}
-        body_path: release.txt
+        name: dhd-stage1-checkpoint
+        path: /tmp/dhd-checkpoint
+
+    - name: Restore bootstrap checkpoint
+      run: |
+        cd "$GITHUB_WORKSPACE"
+        ls -lh /tmp/dhd-checkpoint/dhd-stage1.tar.zst
+        tar --zstd -xf /tmp/dhd-checkpoint/dhd-stage1.tar.zst -C "$GITHUB_WORKSPACE"
+        df -h .
+        echo "checkpoint restored: $(date -Is)"
+
+    - name: Compile remaining packages and firmware
+      run: |
+        cd openwrt
+        echo "packages with $(nproc) jobs: $(date -Is)"
+        make -j$(nproc) || make -j1 || make -j1 V=s
+        echo "compile finished: $(date -Is)"
+        ls -lh bin/targets/x86/64/
+
+    - name: Upload firmware artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: dhd-immortalwrt-25.12.2-x86_64
+        path: openwrt/bin/targets/x86/64/*
+        if-no-files-found: error
+        retention-days: 7
