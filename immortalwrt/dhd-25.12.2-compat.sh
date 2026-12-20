@@ -278,4 +278,40 @@ patch_once(
     "\tstruct mhi_device *mhi_dev = to_mhi_device(dev);\n"
     "\tstruct mhi_driver *mhi_drv = (struct mhi_driver *)to_mhi_driver(drv);\n",
 )
+
+# vpnc's config.c uses gettimeofday() without including <sys/time.h>. GCC 14
+# rejects the resulting implicit function declaration. The upstream recipe
+# also calls a bare `mkdir $(PKG_BUILD_DIR)/bin`, so its own -j1 fallback can
+# only report "File exists" after the first compiler failure, hiding the real
+# diagnostic. Add the missing include and make the directory setup idempotent
+# so the package builds (and any future failure remains actionable).
+vpnc_dir = Path("feeds/packages/net/vpnc")
+patch_once(
+    str(vpnc_dir / "Makefile"),
+    "\tmkdir $(PKG_BUILD_DIR)/bin\n",
+    "\tmkdir -p $(PKG_BUILD_DIR)/bin\n",
+    "\tmkdir -p $(PKG_BUILD_DIR)/bin\n",
+)
+vpnc_time_patch = (
+    "--- a/src/config.c\n"
+    "+++ b/src/config.c\n"
+    "@@ -29,6 +29,7 @@\n"
+    " #include <unistd.h>\n"
+    " #include <string.h>\n"
+    " #include <errno.h>\n"
+    "+#include <sys/time.h>\n"
+    " #include <sys/ttydefaults.h>\n"
+    " #include <sys/types.h>\n"
+    " #include <sys/utsname.h>\n"
+)
+vpnc_time_patch_file = vpnc_dir / "patches/120-gcc14-gettimeofday.patch"
+if vpnc_time_patch_file.exists():
+    if vpnc_time_patch_file.read_text(encoding="utf-8") != vpnc_time_patch:
+        raise SystemExit(
+            f"DHD 25.12 compatibility: unexpected existing patch: {vpnc_time_patch_file}"
+        )
+    print(f"already prepared: {vpnc_time_patch_file}")
+else:
+    vpnc_time_patch_file.write_text(vpnc_time_patch, encoding="utf-8")
+    print(f"created: {vpnc_time_patch_file}")
 PY
