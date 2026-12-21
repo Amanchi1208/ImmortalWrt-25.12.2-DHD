@@ -314,4 +314,26 @@ if vpnc_time_patch_file.exists():
 else:
     vpnc_time_patch_file.write_text(vpnc_time_patch, encoding="utf-8")
     print(f"created: {vpnc_time_patch_file}")
+
+# DHD installs the feeds before cloning sbwml's v5 mosdns tree. The old
+# packages-feed mosdns (5.3.3) and luci-app-mosdns both shipped
+# /etc/init.d/mosdns, so the image rootfs fails with a file-ownership clash.
+# In sbwml v5 the init script/config belong to luci-app-mosdns and its
+# mosdns 5.3.4 recipe installs only the binary. The old feed path wins during
+# the build because its symlink under package/feeds already exists. Replace
+# that old recipe tree with the paired sbwml one, leaving the feed symlink
+# (package/feeds/packages/mosdns) valid and removing the duplicate copy.
+old_feed_mosdns = Path("feeds/packages/net/mosdns")
+new_mosdns = Path("package/mosdns/mosdns")
+if new_mosdns.is_dir():
+    if not old_feed_mosdns.is_dir():
+        raise SystemExit(
+            "DHD 25.12 compatibility: old mosdns feed directory not found; "
+            "cannot install paired sbwml mosdns recipe"
+        )
+    shutil.rmtree(old_feed_mosdns)
+    shutil.move(str(new_mosdns), str(old_feed_mosdns))
+    print(f"replaced old feed recipe: {old_feed_mosdns} <- sbwml v5 mosdns")
+else:
+    print(f"already prepared or not cloned yet: {new_mosdns}")
 PY

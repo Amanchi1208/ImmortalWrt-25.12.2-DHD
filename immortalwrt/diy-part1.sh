@@ -28,11 +28,11 @@ git clone --depth=1 https://github.com/Siriling/5G-Modem-Support && rm -rf 5G-Mo
 git clone --depth=1 https://github.com/gdy666/luci-app-lucky
 popd
 
-# DHD compatibility with ImmortalWrt v25.12.2 feeds: remove a duplicate
-# quectel-cm provider and break mihomo provider dependency cycles.
-bash "$(dirname "${BASH_SOURCE[0]}")/dhd-25.12.2-compat.sh"
-
 # add luci-app-mosdns
 rm -rf feeds/packages/net/v2ray-geodata
 git clone https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdns
 git clone https://github.com/sbwml/v2ray-geodata package/v2ray-geodata
+
+# Compatibility patches run after all additional feeds have been cloned.
+# In particular, the mosdns fix must see the sbwml checkout above.
+bash "$(dirname "${BASH_SOURCE[0]}")/dhd-25.12.2-compat.sh"
