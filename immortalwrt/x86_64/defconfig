@@ -485,7 +485,7 @@ CONFIG_PACKAGE_luci-app-ssr-plus=y
 CONFIG_PACKAGE_luci-app-ssr-plus_INCLUDE_ChinaDNS_NG=y
 # CONFIG_PACKAGE_luci-app-ssr-plus_INCLUDE_MosDNS is not set
 CONFIG_PACKAGE_luci-app-ssr-plus_INCLUDE_NaiveProxy=y
-CONFIG_PACKAGE_luci-app-store=y
+# CONFIG_PACKAGE_luci-app-store is not set
 CONFIG_PACKAGE_luci-app-ttyd=y
 CONFIG_PACKAGE_luci-app-uhttpd=y
 CONFIG_PACKAGE_luci-app-upnp=y
@@ -540,7 +540,12 @@ CONFIG_PACKAGE_luci-proto-vpnc=y
 CONFIG_PACKAGE_luci-proto-vxlan=y
 CONFIG_PACKAGE_luci-proto-wireguard=y
 CONFIG_PACKAGE_luci-proto-xfrm=y
+CONFIG_PACKAGE_luci-app-maofan=y
 CONFIG_PACKAGE_luci-theme-argon=y
+CONFIG_PACKAGE_luci-theme-maofan=y
+CONFIG_PACKAGE_maofan-data=y
+CONFIG_PACKAGE_maofan-stun=y
+# CONFIG_PACKAGE_opkg is not set
 CONFIG_PACKAGE_lucky=y
 CONFIG_PACKAGE_microsocks=y
 CONFIG_PACKAGE_miniupnpd-nftables=y
@@ -641,6 +646,7 @@ CONFIG_SAMBA4_SERVER_WSDD2=y
 # CONFIG_TARGET_ROOTFS_EXT4FS is not set
 CONFIG_TARGET_ROOTFS_PARTSIZE=1028
 CONFIG_UNETD_VXLAN_SUPPORT=y
+CONFIG_USE_APK=y
 CONFIG_USE_LLVM_BUILD=y
 CONFIG_VPNC_GNUTLS=y
 CONFIG_WPA_MBO_SUPPORT=y

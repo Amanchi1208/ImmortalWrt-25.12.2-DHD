@@ -1,0 +1,6 @@
+#!/bin/sh
+uci -q set luci.themes.Maofan=/luci-static/maofan
+uci -q set luci.main.mediaurlbase=/luci-static/maofan
+uci commit luci
+# DHD build: register MaoFan and make it the default LuCI theme.
+exit 0

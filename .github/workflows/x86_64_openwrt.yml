@@ -62,7 +62,9 @@ jobs:
         $GITHUB_WORKSPACE/$OPENWRT_NAME/system-Information.sh
 
     - name: Download firmware source code
-      run: git clone --depth 1 $REPO_URL -b $REPO_BRANCH openwrt
+      run: |
+        git clone --depth 1 $REPO_URL -b $REPO_BRANCH openwrt
+        cp immortalwrt/feeds.conf.default openwrt/feeds.conf.default
 
     - name: Update and install feeds
       working-directory: ./openwrt
@@ -87,6 +89,7 @@ jobs:
       run: |
         cd openwrt
         make defconfig
+        bash "$GITHUB_WORKSPACE/immortalwrt/validate-build-config.sh" "$PWD/.config"
         make download -j$(nproc)
 
     - name: Build tools, toolchain, and kernel
@@ -154,7 +157,9 @@ jobs:
         sudo timedatectl set-timezone "$TZ"
 
     - name: Download firmware source code
-      run: git clone --depth 1 $REPO_URL -b $REPO_BRANCH openwrt
+      run: |
+        git clone --depth 1 $REPO_URL -b $REPO_BRANCH openwrt
+        cp immortalwrt/feeds.conf.default openwrt/feeds.conf.default
 
     - name: Update and install feeds
       working-directory: ./openwrt
@@ -179,6 +184,7 @@ jobs:
       run: |
         cd openwrt
         make defconfig
+        bash "$GITHUB_WORKSPACE/immortalwrt/validate-build-config.sh" "$PWD/.config"
         make download -j$(nproc)
 
     - name: Download bootstrap checkpoint
@@ -270,6 +276,9 @@ jobs:
         make -j$(nproc)
         echo "image build finished: $(date -Is)"
         ls -lh bin/targets/x86/64/
+
+    - name: Verify packaged firmware contents
+      run: bash immortalwrt/verify-firmware.sh openwrt/bin/targets/x86/64
 
     - name: Upload firmware artifact
       uses: actions/upload-artifact@v4

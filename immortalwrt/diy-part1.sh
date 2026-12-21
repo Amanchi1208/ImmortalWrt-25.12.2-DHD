@@ -33,6 +33,13 @@ rm -rf feeds/packages/net/v2ray-geodata
 git clone https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdns
 git clone https://github.com/sbwml/v2ray-geodata package/v2ray-geodata
 
+# MaoFan 1.3.2 is vendored in this repository and pinned by content.  Build it
+# into the image; the repo-local package is APK-only and selects MaoFan as the
+# default LuCI theme on first boot.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+rm -rf package/maofan
+cp -a "$SCRIPT_DIR/maofan" package/maofan
+
 # Compatibility patches run after all additional feeds have been cloned.
 # In particular, the mosdns fix must see the sbwml checkout above.
-bash "$(dirname "${BASH_SOURCE[0]}")/dhd-25.12.2-compat.sh"
+bash "$SCRIPT_DIR/dhd-25.12.2-compat.sh"
