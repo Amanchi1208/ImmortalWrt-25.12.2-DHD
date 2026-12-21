@@ -7,6 +7,10 @@ on:
         description: 'Reuse dhd-stage1-checkpoint from this completed run (empty = build stage 1)'
         required: false
         type: string
+      packages_run_id:
+        description: 'Resume from dhd-stage2-packages of this run (takes precedence over artifact_run_id)'
+        required: false
+        type: string
 
 env:
   REPO_URL: https://github.com/immortalwrt/immortalwrt
@@ -178,6 +182,7 @@ jobs:
         make download -j$(nproc)
 
     - name: Download bootstrap checkpoint
+      if: inputs.packages_run_id == ''
       uses: actions/download-artifact@v4
       with:
         name: dhd-stage1-checkpoint
@@ -185,25 +190,85 @@ jobs:
         run-id: ${{ inputs.artifact_run_id || github.run_id }}
         github-token: ${{ secrets.GITHUB_TOKEN }}
 
-    - name: Restore bootstrap checkpoint
+    - name: Download package checkpoint
+      if: inputs.packages_run_id != ''
+      uses: actions/download-artifact@v4
+      with:
+        name: dhd-stage2-packages
+        path: dhd-packages
+        run-id: ${{ inputs.packages_run_id }}
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Restore build checkpoint
+      env:
+        PACKAGES_RUN_ID: ${{ inputs.packages_run_id }}
       run: |
         cd "$GITHUB_WORKSPACE"
-        ls -lh dhd-checkpoint/dhd-stage1.tar.zst
+        if [ -n "$PACKAGES_RUN_ID" ]; then
+          checkpoint="dhd-packages/dhd-stage2.tar.zst"
+        else
+          checkpoint="dhd-checkpoint/dhd-stage1.tar.zst"
+        fi
+        test -s "$checkpoint"
+        ls -lh "$checkpoint"
         # The fresh checkout/feed downloads are newer than the archived stamps.
         # Make would then rebuild all of tools/toolchain despite restoring the
         # checkpoint.  Backdate only the freshly-created source tree, then let
-        # tar restore the original mtimes of build_dir/staging_dir from stage 1.
+        # tar restore the original mtimes of build_dir/staging_dir.
         find openwrt -exec touch -h -d '2000-01-01 00:00:00 UTC' {} +
-        tar --zstd -xf dhd-checkpoint/dhd-stage1.tar.zst -C "$GITHUB_WORKSPACE"
+        tar --zstd -xf "$checkpoint" -C "$GITHUB_WORKSPACE"
         df -h .
         echo "checkpoint restored: $(date -Is)"
 
-    - name: Compile remaining packages and firmware
+    - name: Compile packages
+      id: compile_packages
+      continue-on-error: true
+      run: |
+        set -o pipefail
+        cd openwrt
+        echo "package compile with $(nproc) jobs: $(date -Is)"
+        make -j$(nproc) package/compile 2>&1 | tee "$GITHUB_WORKSPACE/package-compile.log"
+        echo "package compile finished: $(date -Is)"
+
+    # Persist compiled packages even when compilation fails part-way.  The next
+    # manual run can pass this run id as packages_run_id and continue from here.
+    - name: Pack package checkpoint
+      if: always() && steps.compile_packages.outcome != 'skipped'
+      continue-on-error: true
+      run: |
+        cd "$GITHUB_WORKSPACE"
+        df -h "$GITHUB_WORKSPACE"
+        du -sh openwrt/build_dir openwrt/staging_dir openwrt/bin
+        tar --exclude='openwrt/dl' --exclude='openwrt/tmp' --exclude='openwrt/.git' -I 'zstd -T0 -3' -cf "$GITHUB_WORKSPACE/dhd-stage2.tar.zst" openwrt/staging_dir openwrt/build_dir openwrt/bin openwrt/.config
+        ls -lh "$GITHUB_WORKSPACE/dhd-stage2.tar.zst"
+        zstd -t "$GITHUB_WORKSPACE/dhd-stage2.tar.zst"
+        sha256sum "$GITHUB_WORKSPACE/dhd-stage2.tar.zst" > "$GITHUB_WORKSPACE/dhd-stage2.tar.zst.sha256"
+        df -h "$GITHUB_WORKSPACE"
+
+    - name: Save package checkpoint
+      if: always() && steps.compile_packages.outcome != 'skipped'
+      continue-on-error: true
+      uses: actions/upload-artifact@v4
+      with:
+        name: dhd-stage2-packages
+        path: dhd-stage2.tar.zst*
+        compression-level: 0
+        if-no-files-found: error
+        retention-days: 3
+
+    - name: Stop on package compilation failure
+      if: steps.compile_packages.outcome != 'success'
+      run: |
+        echo "Package compilation failed. The partial checkpoint was saved for resume."
+        tail -n 100 "$GITHUB_WORKSPACE/package-compile.log" || true
+        exit 1
+
+    - name: Assemble firmware image
       run: |
         cd openwrt
-        echo "packages with $(nproc) jobs: $(date -Is)"
-        make -j$(nproc) || make -j1 || make -j1 V=s
-        echo "compile finished: $(date -Is)"
+        echo "assemble image with $(nproc) jobs: $(date -Is)"
+        make -j$(nproc)
+        echo "image build finished: $(date -Is)"
         ls -lh bin/targets/x86/64/
 
     - name: Upload firmware artifact
