@@ -7,30 +7,23 @@
 ## 当前状态
 
 - 目标：`x86/64`，`generic`，ImmortalWrt `25.12.2`，revision `r38135-0c4cd0f9920a`。
-- 2026-12-21 的 GitHub Actions 移植构建已成功，最终产物名：`dhd-immortalwrt-25.12.2-x86_64.zip`。
+- 2026-12-21 的 GitHub Actions 移植构建已成功；Release 发布的是该次产物中的 EFI 合并刷机镜像 `immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz`（229,617,937 字节）。
 - 产物内 `sha256sums` 的 11 项校验、四个 gzip 流的完整解压、rootfs 的 OpenWrt 版本和关键包存在性均已验证。
 - 这是**构建产物层面**的验证；尚未完成实机启动、刷机升级和无线/转发稳定性测试。
-- 固件包 SHA-256：`78e6aaafa1e8afc07d5cec854c7da3d565a4f984402487fb19886759aa533257`。
 
 ## 下载已编译固件
 
 固件保存在本仓库的 [Release v25.12.2-dhd.1](https://github.com/Amanchi1208/ImmortalWrt-25.12.2-DHD-x86_64/releases/tag/v25.12.2-dhd.1)，不塞进 Git 历史。
 
-因为 1.24 GB 的单个附件上传会超时，Release 将原始 zip 按字节顺序拆成 **19 个分片**（`dhd-immortalwrt-25.12.2-x86_64.zip.part001` 至 `.part019`，前 18 个各 64 MiB，最后一个 34.8 MiB）。分片大小和逐片 SHA-256 见 [`scripts/firmware-release.json`](scripts/firmware-release.json)。请下载得分片并校验、拼接，不能只取其中一个分片。
+从 Release 下载单个附件 `immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz`（**229,617,937 字节**，约 219 MiB）。这是 `x86/64` generic 的 **EFI 启动 + squashfs 根分区合并镜像**的 gzip 压缩文件；解压得到 `.img` 后，按现有方式写入目标磁盘。它是本次发布唯一需要下载的固件，Release 不提供 1.24 GB 的整包 ZIP 或分片。
 
-Windows 10/11 可在仓库根目录运行脚本，自动下载全部分片、逐片校验、按顺序拼回原始 zip 并校验整包 SHA-256：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\download-verified-firmware.ps1
-```
-
-默认输出当前目录下的 `dhd-immortalwrt-25.12.2-x86_64.zip`，分片缓存在 `dhd-immortalwrt-25.12.2-x86_64.parts`。可用 `-Destination <路径>` 指定输出位置，验证成功后加 `-RemoveParts` 清理分片；如果目标已存在且哈希正确，脚本会直接跳过。脚本只从本仓库的公开 Release 下载，不需要凭据。
-
-拼接后的整包应为 **1,244,432,928 字节**，SHA-256 为：
+EFI 镜像 SHA-256（与 Release 附件 `sha256sums` 中的对应项一致）：
 
 ```text
-78e6aaafa1e8afc07d5cec854c7da3d565a4f984402487fb19886759aa533257
+14d858d3cb35e4dbbad94ac41cf63c83b3a6291e6b79250fa19760cb4f65860c
 ```
+
+完整原始构建 artifact 是 `dhd-immortalwrt-25.12.2-x86_64.zip`（1,244,432,928 字节，SHA-256 `78e6aaafa1e8afc07d5cec854c7da3d565a4f984402487fb19886759aa533257`），包含 EFI/Legacy 两种合并镜像、squashfs rootfs、rootfs tar.gz、内核与 APK 包等全部构建输出，可在[构建记录 #369](https://github.com/Amanchi1208/OpenWRT_x86_x64/actions/runs/50736031597) 的 Artifacts 中下载（GitHub 保留至 2026-12-28 21:08，北京时间）。需要 Legacy BIOS 镜像时，从该整包取 `immortalwrt-x86-64-generic-squashfs-combined.img.gz`。
 
 ## 移植内容
 
