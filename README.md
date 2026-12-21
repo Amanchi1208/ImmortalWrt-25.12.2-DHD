@@ -23,7 +23,7 @@ EFI 镜像 SHA-256（与 Release 附件 `sha256sums` 中的对应项一致）：
 14d858d3cb35e4dbbad94ac41cf63c83b3a6291e6b79250fa19760cb4f65860c
 ```
 
-完整原始构建 artifact 是 `dhd-immortalwrt-25.12.2-x86_64.zip`（1,244,432,928 字节，SHA-256 `78e6aaafa1e8afc07d5cec854c7da3d565a4f984402487fb19886759aa533257`），包含 EFI/Legacy 两种合并镜像、squashfs rootfs、rootfs tar.gz、内核与 APK 包等全部构建输出，可在[构建记录 #369](https://github.com/Amanchi1208/OpenWRT_x86_x64/actions/runs/50736031597) 的 Artifacts 中下载（GitHub 保留至 2026-12-28 21:08，北京时间）。需要 Legacy BIOS 镜像时，从该整包取 `immortalwrt-x86-64-generic-squashfs-combined.img.gz`。
+原先的完整构建产物 `dhd-immortalwrt-25.12.2-x86_64.zip`（1,244,432,928 字节，SHA-256 `78e6aaafa1e8afc07d5cec854c7da3d565a4f984402487fb19886759aa533257`）包含 EFI/Legacy 两种合并镜像、squashfs rootfs、rootfs tar.gz、内核与 APK 包等全部构建输出。承载该次构建的临时 fork 已清理，其 Actions 记录与 artifact 不再可下载，本仓库的 Release 也不提供该整包。需要 Legacy BIOS 镜像或完整产物时，可在本仓库按[构建](#构建)说明重新运行工作流。
 
 ## 移植内容
 
@@ -42,7 +42,7 @@ EFI 镜像 SHA-256（与 Release 附件 `sha256sums` 中的对应项一致）：
   1. `bootstrap-tools-toolchain-kernel`：编译 tools、toolchain、kernel，上传 `dhd-stage1-checkpoint`。
   2. `packages-image`：恢复 stage1，编译剩余包、打包并上传 `dhd-immortalwrt-25.12.2-x86_64.zip`。
 - 通常只需不填输入直接运行。需要续编时，可按工作流说明传入 `artifact_run_id`（复用 stage1 产物）或 `packages_run_id`（复用 stage2 包检查点）。
-- 分支 `main` 为独立发布线；历史移植提交来自原 fork 的 `dhd-25.12.2-port`。
+- 分支 `main` 为独立发布线；历史移植提交来自原 fork 的 `dhd-25.12.2-port`，该 fork 已删除，不再作为构建或下载依赖。
 
 ## 使用的上游仓库
 
