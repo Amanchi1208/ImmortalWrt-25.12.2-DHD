@@ -1,0 +1,104 @@
+{
+    "repository":  "Amanchi1208/ImmortalWrt-25.12.2-DHD-x86_64",
+    "release_tag":  "v25.12.2-dhd.1",
+    "filename":  "dhd-immortalwrt-25.12.2-x86_64.zip",
+    "size":  1244432928,
+    "sha256":  "78e6aaafa1e8afc07d5cec854c7da3d565a4f984402487fb19886759aa533257",
+    "parts":  [
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part001",
+                      "size":  67108864,
+                      "sha256":  "5d3537b6c547e8dd4dd2f544f64f16ff90df483c53f11edf3bb96adac5e46af6"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part002",
+                      "size":  67108864,
+                      "sha256":  "ce432501191ba8934858ec6f44e74631fbd00e86fab5cb736d344d4c4d2993d5"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part003",
+                      "size":  67108864,
+                      "sha256":  "fb71b77a68dd7013bb9176d9fa023bfc6f203e0d4878cf7fe59e8b6551e49231"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part004",
+                      "size":  67108864,
+                      "sha256":  "bea653bcff0288a7e47b147675db5fc06fa816aa2f667039455500d499356d22"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part005",
+                      "size":  67108864,
+                      "sha256":  "6d30c362725dc69bd85950840dd49ef0856a6fb6e4ad73659976a5f5008e9675"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part006",
+                      "size":  67108864,
+                      "sha256":  "8442ec73c0165724363624879ca318e03690a22c10cae991daaa5fa5d757ba37"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part007",
+                      "size":  67108864,
+                      "sha256":  "abd7a40e6f4556ea042924004ecd5515810f466505dd6a84045552b647b0158a"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part008",
+                      "size":  67108864,
+                      "sha256":  "b475866a0515ab3760ee3e8516bb97e7dbcc98e21f844759829050989d791e4d"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part009",
+                      "size":  67108864,
+                      "sha256":  "193d075b9a97083004c4ab1cd1dc5e66096fbf56afb94d82ff7395f145746d06"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part010",
+                      "size":  67108864,
+                      "sha256":  "e0b82349b4d04cf9eb8b1dbe366570893a876a4eb4ce87e7c53f95aace79af4d"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part011",
+                      "size":  67108864,
+                      "sha256":  "dc049b7f8929e75c0cf539cb9084dc2a12ce793c0e0673b61213a15f6829a6ca"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part012",
+                      "size":  67108864,
+                      "sha256":  "9afe9325b142c2884aa66ac6f158eead7e23c5a7059b5732fb72a6675dd13252"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part013",
+                      "size":  67108864,
+                      "sha256":  "0fe7671811eb8fee43019219661866538ed45935b9294c27ee836f8db3f763be"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part014",
+                      "size":  67108864,
+                      "sha256":  "9e7dc11b362d44297359637287381b583891fa5216a99ca46e8e353e0a41ea00"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part015",
+                      "size":  67108864,
+                      "sha256":  "3b39be1b07019be3fc9144cd998b4be323ab308c580917adcb0942fbc7145e80"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part016",
+                      "size":  67108864,
+                      "sha256":  "de873696c4f3ee00d48ed74809ebe0cf156cffa0dc91907e852bd1bb1a231bd2"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part017",
+                      "size":  67108864,
+                      "sha256":  "29bc41fbe6a5c85ad4a7692f80090c16d5673870c6d096b5cf7680ef151e5b40"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part018",
+                      "size":  67108864,
+                      "sha256":  "fbefc4440ee7585faad72719561bea9a9e93027ab6f69a7d78d0fcfb8ed084e3"
+                  },
+                  {
+                      "name":  "dhd-immortalwrt-25.12.2-x86_64.zip.part019",
+                      "size":  36473376,
+                      "sha256":  "82eb22067a5fe6afa9631aa2d09cdf12ee3aa7965060e2cb62800859c46934bc"
+                  }
+              ]
+}

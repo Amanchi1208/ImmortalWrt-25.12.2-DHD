@@ -12,6 +12,26 @@
 - 这是**构建产物层面**的验证；尚未完成实机启动、刷机升级和无线/转发稳定性测试。
 - 固件包 SHA-256：`78e6aaafa1e8afc07d5cec854c7da3d565a4f984402487fb19886759aa533257`。
 
+## 下载已编译固件
+
+固件保存在本仓库的 [Release v25.12.2-dhd.1](https://github.com/Amanchi1208/ImmortalWrt-25.12.2-DHD-x86_64/releases/tag/v25.12.2-dhd.1)，不塞进 Git 历史。
+
+因为 1.24 GB 的单个附件上传会超时，Release 将原始 zip 按字节顺序拆成 **19 个分片**（`dhd-immortalwrt-25.12.2-x86_64.zip.part001` 至 `.part019`，前 18 个各 64 MiB，最后一个 34.8 MiB）。分片大小和逐片 SHA-256 见 [`scripts/firmware-release.json`](scripts/firmware-release.json)。请下载得分片并校验、拼接，不能只取其中一个分片。
+
+Windows 10/11 可在仓库根目录运行脚本，自动下载全部分片、逐片校验、按顺序拼回原始 zip 并校验整包 SHA-256：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\download-verified-firmware.ps1
+```
+
+默认输出当前目录下的 `dhd-immortalwrt-25.12.2-x86_64.zip`，分片缓存在 `dhd-immortalwrt-25.12.2-x86_64.parts`。可用 `-Destination <路径>` 指定输出位置，验证成功后加 `-RemoveParts` 清理分片；如果目标已存在且哈希正确，脚本会直接跳过。脚本只从本仓库的公开 Release 下载，不需要凭据。
+
+拼接后的整包应为 **1,244,432,928 字节**，SHA-256 为：
+
+```text
+78e6aaafa1e8afc07d5cec854c7da3d565a4f984402487fb19886759aa533257
+```
+
 ## 移植内容
 
 - 将 DHD 的配置和社区包适配到 ImmortalWrt v25.12.2 的 apk 软件包体系与 Linux 6.12。
