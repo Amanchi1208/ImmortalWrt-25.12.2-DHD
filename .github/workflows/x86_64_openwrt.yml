@@ -226,7 +226,15 @@ jobs:
         df -h .
         echo "checkpoint restored: $(date -Is)"
 
+    - name: Diagnose host ucode build
+      id: ucode_preflight
+      continue-on-error: true
+      run: |
+        cd openwrt
+        make -C package/utils/ucode host-compile V=s 2>&1 | tee "$GITHUB_WORKSPACE/ucode-host-debug.log"
+
     - name: Compile packages
+      if: steps.ucode_preflight.outcome == 'success'
       id: compile_packages
       continue-on-error: true
       run: |
@@ -263,9 +271,10 @@ jobs:
         retention-days: 3
 
     - name: Stop on package compilation failure
-      if: steps.compile_packages.outcome != 'success'
+      if: steps.ucode_preflight.outcome != 'success' || steps.compile_packages.outcome != 'success'
       run: |
         echo "Package compilation failed. The partial checkpoint was saved for resume."
+        tail -n 100 "$GITHUB_WORKSPACE/ucode-host-debug.log" || true
         tail -n 100 "$GITHUB_WORKSPACE/package-compile.log" || true
         echo "=== Build logs for the newest failed host tools ==="
         find openwrt/logs -type f -name compile.txt -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -5 | while read -r ts log; do
