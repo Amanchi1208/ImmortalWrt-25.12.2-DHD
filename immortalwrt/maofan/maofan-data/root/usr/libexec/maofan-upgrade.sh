@@ -363,7 +363,7 @@ install_via_unpack() {
 	done < "$TMP_DIR/manifest.raw"
 	sort -u "$TMP_DIR/manifest.new" > "$MANIFEST_FILE"
 
-	[ -x /etc/uci-defaults/30-luci-theme-maofan ] && /etc/uci-defaults/30-luci-theme-maofan >/dev/null 2>&1 || true
+	[ -x /etc/uci-defaults/99-luci-theme-maofan ] && /etc/uci-defaults/99-luci-theme-maofan >/dev/null 2>&1 || true
 	[ -f /lib/apk/db/installed ] && touch /lib/apk/db/installed 2>/dev/null || true
 }
 

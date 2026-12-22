@@ -76,8 +76,6 @@ EFI 镜像 SHA-256（与 Release 附件 `sha256sums` 中的对应项一致）：
 | [fw876/helloworld](https://github.com/fw876/helloworld) | SSR Plus、PassWall 等相关社区包 |
 | [Openwrt-Passwall/openwrt-passwall2](https://github.com/Openwrt-Passwall/openwrt-passwall2) | PassWall 2 |
 | [nikkinikki-org/OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki) | Nikki / mihomo 相关包 |
-| [jerrykuku/luci-theme-argon](https://github.com/jerrykuku/luci-theme-argon) | Argon LuCI 主题 |
-| [jerrykuku/luci-app-argon-config](https://github.com/jerrykuku/luci-app-argon-config) | Argon 主题配置 |
 | [Siriling/5G-Modem-Support](https://github.com/Siriling/5G-Modem-Support) | 5G Modem 与 Quectel MHI 支持（构建时移除其中的 rooter） |
 | [gdy666/luci-app-lucky](https://github.com/gdy666/luci-app-lucky) | Lucky LuCI 应用 |
 | [sbwml/luci-app-mosdns](https://github.com/sbwml/luci-app-mosdns) | 分支 `v5`；本移植使用其配套的 mosdns / luci-app-mosdns |

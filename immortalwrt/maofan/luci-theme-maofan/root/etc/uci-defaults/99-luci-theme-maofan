@@ -1,0 +1,7 @@
+#!/bin/sh
+uci -q set luci.themes.Maofan=/luci-static/maofan
+uci -q set luci.main.mediaurlbase=/luci-static/maofan
+uci commit luci
+# DHD build: sort after every upstream theme hook and make MaoFan the final
+# first-boot default instead of relying on filename-order luck.
+exit 0

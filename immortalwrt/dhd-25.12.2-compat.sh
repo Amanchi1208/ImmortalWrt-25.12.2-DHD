@@ -93,11 +93,11 @@ patch_once(
     'BINDGEN_EXTRA_CLANG_ARGS="--sysroot=$(TOOLCHAIN_ROOT_DIR)"',
 )
 
-# The helloworld fork now ships Xray-core 26.11.9, whose go.mod requires Go
-# 1.27. The v25.12.2 feed tree still provides Go 1.26.8 only. Fall back to the
-# official v25.12.2 xray-core 26.3.27 package, which works with the Go 1.26
-# toolchain after the patch below. The delivered feature loses the fork's
-# optional Cronet/NaiveProxy outbound; the standard Xray protocols remain.
+# Both helloworld and the refreshed official ImmortalWrt packages feed now ship
+# Xray-core 26.11.9. Keep the official package as the single provider; it uses
+# the feed's current Go 1.27 default. Dropping the fork's duplicate avoids two
+# recipes claiming the same package name and loses only the fork's optional
+# Cronet/NaiveProxy outbound; the standard Xray protocols remain.
 duplicate_xray = Path("package/community/helloworld/xray-core")
 if duplicate_xray.exists():
     shutil.rmtree(duplicate_xray)
@@ -111,35 +111,20 @@ if (
     xray_link.symlink_to("../../../feeds/packages/net/xray-core")
     print(f"linked official xray-core feed package: {xray_link}")
 
-# The v25.12.2 feed snapshot pins Go 1.26.8, but packages in that feed have
-# already moved their go.mod minimums to Go 1.26.11 (for example the official
-# xray-core 26.3.27 above and v2ray-plugin 5.57.0). Keep the 1.26 toolchain
-# family, and update its patch release and the official source checksum.
-go126_makefile = "feeds/packages/lang/golang/golang1.26/Makefile"
-old_go = (
-    "GO_VERSION_PATCH:=8\n"
-    "GO_VERSION_RC:=\n"
-    "GO_BOOTSTRAP_VERSION:=bootstrap\n"
-    "PKG_HASH:=4e39b98e42f946fa05ac8bc5b71877df97dbdb7cbb1a777b541667ad7117fd2e\n"
-)
-new_go = (
-    "GO_VERSION_PATCH:=12\n"
-    "GO_VERSION_RC:=\n"
-    "GO_BOOTSTRAP_VERSION:=bootstrap\n"
-    "PKG_HASH:=7ba849c2d7d0c485c79be44670a3693106e6c16adb373d8d50f92f5bd1003c01\n"
-)
-if Path(go126_makefile).is_file():
-    patch_once(
-        go126_makefile,
-        old_go,
-        new_go,
-        "GO_VERSION_PATCH:=12\n"
-        "GO_VERSION_RC:=\n"
-        "GO_BOOTSTRAP_VERSION:=bootstrap\n"
-        "PKG_HASH:=7ba849c2d7d0c485c79be44670a3693106e6c16adb373d8d50f92f5bd1003c01\n",
-    )
+# The reconciled official packages feed moved its default from Go 1.26 to
+# 1.27.5 (golang1.27) and Xray-core moved to 26.11.9 with it. Fail loudly if a
+# stale feed is accidentally restored instead of silently building with an
+# incompatible Go 1.26 toolchain.
+golang_values = Path("feeds/packages/lang/golang/golang-values.mk")
+if golang_values.is_file():
+    if "GO_DEFAULT_VERSION:=1.27" not in golang_values.read_text(encoding="utf-8"):
+        raise SystemExit(
+            "DHD 25.12 compatibility: refreshed feed no longer selects Go 1.27; "
+            "reconcile the Go/toolchain pins before building"
+        )
+    print("verified refreshed Go default: 1.27")
 else:
-    print(f"golang feed not present; skipped Go 1.26.12 patch: {go126_makefile}")
+    print(f"golang feed values not present; skipped Go version check: {golang_values}")
 
 # helloworld's luci-app-ssr-plus uses the virtual package name `mihomo`,
 # which is provided by both mihomo-meta and mihomo-alpha in OpenWrt-nikki.
@@ -238,10 +223,10 @@ patch_once(
     "\tCXX=$(STAGING_DIR_HOST)/bin/g++ \\\n",
 )
 
-# Rust 1.96.0's host bootstrap tries to fetch its CI-built LLVM archive. That
-# artifact is no longer available (HTTP 404), and x.py itself recommends
-# falling back to LLVM from the bundled rustc source. No target package is
-# disabled by this change; it only selects how the host compiler is built.
+# Rust 1.96.0's host bootstrap tried to fetch a CI-built LLVM archive that is
+# no longer available. The refreshed feed already selects the bundled LLVM
+# path; keep this compatibility guard for older feed snapshots. No target
+# package is disabled by this change.
 patch_once(
     "feeds/packages/lang/rust/Makefile",
     "\t--set=llvm.download-ci-llvm=true \\\n",

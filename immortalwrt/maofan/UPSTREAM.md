@@ -9,9 +9,12 @@
 
 Local changes for this firmware:
 
-1. `luci-theme-maofan/root/etc/uci-defaults/30-luci-theme-maofan` registers
-   the theme and sets `luci.main.mediaurlbase=/luci-static/maofan`, so a fresh
-   image boots with MaoFan as its active theme rather than merely offering it.
+1. `luci-theme-maofan/root/etc/uci-defaults/99-luci-theme-maofan` registers
+   the theme and sets `luci.main.mediaurlbase=/luci-static/maofan`.  The `99-`
+   prefix makes it the final first-boot theme hook, so upstream Bootstrap and
+   any other earlier theme defaults cannot overwrite MaoFan.  Argon is not
+   built into this firmware and the theme's removal fallback no longer points
+   at Argon.
 2. The maintenance helper `maofan-upgrade.sh` always uses its existing
    `install_via_unpack` path. Dormant opkg detection, installer and status
    handling were removed; APK firmware remains the only target.

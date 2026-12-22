@@ -18,6 +18,9 @@ for forbidden in opkg luci-app-store luci-lib-ipkg; do
 		fail "legacy package is still selected: ${forbidden}"
 	fi
 done
+if grep -Eiq '^CONFIG_PACKAGE_.*argon.*=[ym]$' "$cfg"; then
+	fail "Argon package is still selected in the generated config"
+fi
 
 for required in luci-theme-maofan luci-app-maofan maofan-data maofan-stun; do
 	grep -qx "CONFIG_PACKAGE_${required}=y" "$cfg" ||
@@ -29,9 +32,12 @@ done
 [[ -x "$source_root/package/maofan/maofan-data/root/usr/libexec/maofan-upgrade.sh" ]] || {
 	echo "NOTE: package script executable bit is set during packaging; checking file content instead."
 }
-grep -q 'luci.main.mediaurlbase=/luci-static/maofan' \
-	"$source_root/package/maofan/luci-theme-maofan/root/etc/uci-defaults/30-luci-theme-maofan" ||
+theme_hook="$source_root/package/maofan/luci-theme-maofan/root/etc/uci-defaults/99-luci-theme-maofan"
+[[ -x "$theme_hook" ]] || fail "MaoFan final first-boot theme hook is missing"
+grep -qx 'uci -q set luci.main.mediaurlbase=/luci-static/maofan' "$theme_hook" ||
 	fail "MaoFan is not configured as the default LuCI theme"
+[[ ! -e "${theme_hook%/*}/30-luci-theme-maofan" ]] ||
+	fail "stale MaoFan hook would race with the final 99- hook"
 
-echo "Validated APK-only build config and MaoFan packages."
+echo "Validated APK-only build config, no Argon, and final-order MaoFan theme hook."
 grep -E '^CONFIG_PACKAGE_(luci-app-openclash|luci-app-passwall|luci-theme-maofan|luci-app-maofan|maofan-data|maofan-stun|xray-core)=y$' "$cfg" || true

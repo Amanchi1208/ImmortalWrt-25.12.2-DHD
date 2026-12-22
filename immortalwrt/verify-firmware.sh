@@ -31,6 +31,14 @@ if grep -Eq '^opkg[[:space:]]' "$manifest"; then
 fi
 grep -Eq '^apk-openssl[[:space:]]' "$manifest" || fail "apk-openssl is missing from manifest"
 
+# Argon must be gone from the installed package set and from the filesystem,
+# not merely disabled at runtime.
+if grep -Eiq '^[^[:space:]]*argon' "$manifest"; then
+	fail "Argon package remains in the built manifest"
+fi
+argon_paths="$(find "$tmp" -iname '*argon*' -print -quit)"
+[[ -z "$argon_paths" ]] || fail "Argon payload remains in rootfs: ${argon_paths#"$tmp"}"
+
 # MaoFan must be present in the image, with the theme activated by default.
 for path in \
 	www/luci-static/maofan/theme.js \
@@ -45,9 +53,20 @@ for path in \
 	usr/share/rpcd/acl.d/luci-app-maofan.json; do
 	[[ -e "$tmp/$path" ]] || fail "MaoFan payload is missing: /$path"
 done
-grep -q 'luci.main.mediaurlbase=/luci-static/maofan' \
-	"$tmp/etc/uci-defaults/30-luci-theme-maofan" ||
-	fail "default-theme uci-defaults is missing"
+theme_hook="$tmp/etc/uci-defaults/99-luci-theme-maofan"
+[[ -x "$theme_hook" ]] || fail "final MaoFan first-boot theme hook is missing"
+grep -q 'luci.main.mediaurlbase=/luci-static/maofan' "$theme_hook" ||
+	fail "default-theme uci-defaults does not select MaoFan"
+
+# The previous image shipped a 30- MaoFan hook plus an upstream 30_ Argon hook;
+# filename order let Argon overwrite the default on first boot.  Require the
+# final theme-setting hook in the produced rootfs to be our 99- MaoFan hook.
+last_theme_hook="$(
+	find "$tmp/etc/uci-defaults" -maxdepth 1 -type f \
+		-exec grep -Il 'luci\.main\.mediaurlbase' {} + | LC_ALL=C sort | tail -n 1
+)"
+[[ "$last_theme_hook" = "$theme_hook" ]] ||
+	fail "MaoFan 99- hook is not the final first-boot theme writer: ${last_theme_hook#"$tmp"}"
 
 # The patched maintenance helper must not retain opt-in opkg code paths.
 if grep -qi 'opkg' "$tmp/usr/libexec/maofan-upgrade.sh"; then
@@ -61,4 +80,4 @@ done
 echo "Installed package count: $(grep -c '^[^[:space:]]' "$manifest")"
 echo "Selected package versions:"
 grep -E '^(apk-openssl|apk|luci-app-openclash|luci-theme-maofan|luci-app-maofan|maofan-data|maofan-stun)[[:space:]]' "$manifest" || true
-echo "Verified: APK present, no opkg payload, MaoFan baked in and selected as default theme."
+echo "Verified: APK present, no opkg/Argon payload, MaoFan 99- hook is final and selects the default theme."

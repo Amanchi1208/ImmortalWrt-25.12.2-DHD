@@ -27,7 +27,7 @@ endef
 define Package/luci-theme-maofan/postinst
 #!/bin/sh
 [ -n "$$IPKG_INSTROOT" ] && exit 0
-/etc/uci-defaults/30-luci-theme-maofan
+/etc/uci-defaults/99-luci-theme-maofan
 rm -f /tmp/luci-indexcache.*
 /etc/init.d/rpcd reload >/dev/null 2>&1 || true
 exit 0
@@ -41,8 +41,6 @@ uci -q delete luci.themes.Maofan
 [ "$$(uci -q get luci.main.mediaurlbase)" != /luci-static/maofan ] || {
 	if [ -d /www/luci-static/bootstrap ]; then
 		uci set luci.main.mediaurlbase=/luci-static/bootstrap
-	elif [ -d /www/luci-static/argon ]; then
-		uci set luci.main.mediaurlbase=/luci-static/argon
 	fi
 }
 uci commit luci
