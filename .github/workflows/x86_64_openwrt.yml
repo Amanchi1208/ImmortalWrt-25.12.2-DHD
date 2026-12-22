@@ -267,6 +267,11 @@ jobs:
       run: |
         echo "Package compilation failed. The partial checkpoint was saved for resume."
         tail -n 100 "$GITHUB_WORKSPACE/package-compile.log" || true
+        echo "=== Build logs for the newest failed host tools ==="
+        find openwrt/logs -type f -name compile.txt -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -5 | while read -r ts log; do
+          echo "=== $log ==="
+          tail -n 120 "$log" || true
+        done
         exit 1
 
     - name: Assemble firmware image
