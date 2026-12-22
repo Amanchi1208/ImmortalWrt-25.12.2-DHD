@@ -7,6 +7,7 @@
 # `feeds install -a`, and after diy-part1.sh has cloned its community feeds.
 
 set -euo pipefail
+DHD_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 python3 - <<'PY'
 from pathlib import Path
@@ -322,3 +323,15 @@ if new_mosdns.is_dir():
 else:
     print(f"already prepared or not cloned yet: {new_mosdns}")
 PY
+
+# ucode 2026.01.16's lib.c assigns strrchr(const char *, '/') to char *.
+# Under GCC's C23 semantics that is a discarded-qualifiers warning promoted to
+# an error by -Werror, breaking the host-tools build. Backport the canonical
+# const-correct split used by current upstream, scoped to the pinned source.
+ucode_patch_dir="package/utils/ucode/patches"
+if [ ! -d "$ucode_patch_dir" ]; then
+    echo "DHD 25.12 compatibility: missing ucode patch directory" >&2
+    exit 1
+fi
+install -m 0644 "$DHD_SCRIPT_DIR/ucode-130-fix-c23-strrchr-const.patch" \
+    "$ucode_patch_dir/130-fix-c23-strrchr-const.patch"
