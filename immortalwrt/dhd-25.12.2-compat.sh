@@ -324,10 +324,11 @@ else:
     print(f"already prepared or not cloned yet: {new_mosdns}")
 PY
 
-# ucode 2026.01.16's lib.c assigns strrchr(const char *, '/') to char *.
-# Under GCC's C23 semantics that is a discarded-qualifiers warning promoted to
-# an error by -Werror, breaking the host-tools build. Backport the canonical
-# const-correct split used by current upstream, scoped to the pinned source.
+# ucode 2026.01.16 assigns const string pointers to char * in lib.c,
+# compiler.c and lib/resolv.c. Under GCC's C23 semantics those discarded-
+# qualifiers warnings are errors under -Werror, breaking the host-tools build.
+# Backport the canonical const-correct changes from current upstream, scoped
+# to the pinned source. The lib.c hunk is carried by the 130 patch.
 ucode_patch_dir="package/utils/ucode/patches"
 if [ ! -d "$ucode_patch_dir" ]; then
     echo "DHD 25.12 compatibility: missing ucode patch directory" >&2
@@ -335,3 +336,5 @@ if [ ! -d "$ucode_patch_dir" ]; then
 fi
 install -m 0644 "$DHD_SCRIPT_DIR/ucode-130-fix-c23-strrchr-const.patch" \
     "$ucode_patch_dir/130-fix-c23-strrchr-const.patch"
+install -m 0644 "$DHD_SCRIPT_DIR/ucode-131-fix-c23-const-pointers.patch" \
+    "$ucode_patch_dir/131-fix-c23-const-pointers.patch"
