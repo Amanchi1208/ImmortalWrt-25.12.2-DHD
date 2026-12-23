@@ -47,6 +47,10 @@ grep -q '^#include <linux/crc32c.h>$' "$batman_hacks" ||
 grep -Eq '^[[:space:]]*DEPENDS:=.*\+kmod-lib-crc32c([[:space:]]|$)' \
 	"$source_root/feeds/packages/net/batman-adv/Makefile" ||
 	fail "batman-adv recipe does not depend on kmod-lib-crc32c for its libcrc32c.ko reference"
+for required_kmod in kmod-crypto-hash kmod-crypto-crc32c kmod-lib-crc32c; do
+	grep -qx "CONFIG_PACKAGE_${required_kmod}=y" "$cfg" ||
+		fail "required batman-adv runtime dependency is not selected: ${required_kmod}"
+done
 
 
 echo "Validated APK-only build config, no Argon, and final-order MaoFan theme hook."
