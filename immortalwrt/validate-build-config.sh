@@ -53,5 +53,19 @@ for required_kmod in kmod-crypto-hash kmod-crypto-crc32c kmod-lib-crc32c; do
 done
 
 
+# LuCI at the refreshed feed pin requires ucode >= 2026.02.27.  The base
+# v25.12.2 recipe is older, so the compatibility hook must replace the whole
+# package recipe with the official openwrt-25.12 backport bundled in this repo.
+ucode_makefile="$source_root/package/utils/ucode/Makefile"
+grep -qx 'PKG_SOURCE_DATE:=2026-07-09' "$ucode_makefile" ||
+	fail "ucode recipe is not the required 2026.07.09 backport"
+grep -qx 'PKG_SOURCE_VERSION:=b885dd0fe1e974551fb1233ca5f3aa74d80b74d9' "$ucode_makefile" ||
+	fail "ucode recipe source commit is not the audited openwrt-25.12 version"
+[[ ! -e "$source_root/package/utils/ucode/patches/130-fix-c23-strrchr-const.patch" ]] ||
+	fail "legacy ucode C23 patch still present in upgraded recipe"
+[[ ! -e "$source_root/package/utils/ucode/patches/131-fix-c23-const-pointers.patch" ]] ||
+	fail "legacy ucode const-pointer patch still present in upgraded recipe"
+
+
 echo "Validated APK-only build config, no Argon, and final-order MaoFan theme hook."
 grep -E '^CONFIG_PACKAGE_(luci-app-openclash|luci-app-passwall|luci-theme-maofan|luci-app-maofan|maofan-data|maofan-stun|xray-core)=y$' "$cfg" || true

@@ -370,17 +370,40 @@ grep -Eq '^[[:space:]]*DEPENDS:=.*\+kmod-lib-crc32c([[:space:]]|$)' "$batman_mak
     exit 1
 }
 
-# ucode 2026.01.16 assigns const string pointers to char * in lib.c,
-# compiler.c and lib/resolv.c. Under GCC's C23 semantics those discarded-
-# qualifiers warnings are errors under -Werror, breaking the host-tools build.
-# Backport the canonical const-correct changes from current upstream, scoped
-# to the pinned source. The lib.c hunk is carried by the 130 patch.
-ucode_patch_dir="package/utils/ucode/patches"
-if [ ! -d "$ucode_patch_dir" ]; then
-    echo "DHD 25.12 compatibility: missing ucode patch directory" >&2
+# The refreshed LuCI feed requires ucode >= 2026.02.27, but the ImmortalWrt
+# v25.12.2 base still carries the 2026.01.16 recipe.  Its old C23 warnings
+# were patched locally before; that workaround cannot satisfy the new APK
+# dependency metadata.  Backport the complete ucode recipe from the official
+# immortalwrt/immortalwrt openwrt-25.12 branch (source 2026-07-09) instead.
+# Store the imported recipe in this repository so the build is reproducible
+# and no network fetch is needed at this point in the build.
+ucode_pkg_dir="package/utils/ucode"
+ucode_recipe_dir="$DHD_SCRIPT_DIR/ucode-override"
+if [ ! -f "$ucode_recipe_dir/Makefile" ] || [ ! -d "$ucode_recipe_dir/patches" ]; then
+    echo "DHD 25.12 compatibility: missing bundled ucode recipe" >&2
     exit 1
 fi
-install -m 0644 "$DHD_SCRIPT_DIR/ucode-130-fix-c23-strrchr-const.patch" \
-    "$ucode_patch_dir/130-fix-c23-strrchr-const.patch"
-install -m 0644 "$DHD_SCRIPT_DIR/ucode-131-fix-c23-const-pointers.patch" \
-    "$ucode_patch_dir/131-fix-c23-const-pointers.patch"
+rm -rf "$ucode_pkg_dir"
+install -d -m 0755 "$ucode_pkg_dir/patches"
+install -m 0644 "$ucode_recipe_dir/Makefile" "$ucode_pkg_dir/Makefile"
+install -m 0644 "$ucode_recipe_dir"/patches/*.patch "$ucode_pkg_dir/patches/"
+for expected in \
+    'PKG_RELEASE:=5' \
+    'PKG_SOURCE_DATE:=2026-07-09' \
+    'PKG_SOURCE_VERSION:=b885dd0fe1e974551fb1233ca5f3aa74d80b74d9' \
+    'PKG_MIRROR_HASH:=654ba9dc8714aa8caf75ef422962fb465c2b21c8fbe4518a47f9de391cce6e71'; do
+    grep -Fqx "$expected" "$ucode_pkg_dir/Makefile" || {
+        echo "DHD 25.12 compatibility: unexpected ucode override: $expected" >&2
+        exit 1
+    }
+done
+[ "$(find "$ucode_pkg_dir/patches" -type f -name '*.patch' | wc -l)" -eq 7 ] || {
+    echo "DHD 25.12 compatibility: unexpected ucode patch set" >&2
+    exit 1
+}
+if [ -e "$ucode_pkg_dir/patches/130-fix-c23-strrchr-const.patch" ] || \
+   [ -e "$ucode_pkg_dir/patches/131-fix-c23-const-pointers.patch" ]; then
+    echo "DHD 25.12 compatibility: stale ucode C23 patches remain" >&2
+    exit 1
+fi
+echo "installed ImmortalWrt openwrt-25.12 ucode recipe 2026.07.09 (r5)"

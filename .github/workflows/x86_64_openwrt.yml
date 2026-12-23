@@ -269,6 +269,31 @@ jobs:
         # compressed copy now that extraction and validation have succeeded.
         rm -rf "$GITHUB_WORKSPACE/dhd-packages" "$GITHUB_WORKSPACE/dhd-checkpoint"
         echo "removed downloaded checkpoint archive after successful restore"
+        # The refreshed LuCI feed requires ucode >= 2026.02.27, while older
+        # checkpoints contain the previous 2026.01.16 host/target binaries and
+        # APK archives.  The feed hook has already installed the upgraded
+        # recipe; remove the stale build products so make rebuilds them from
+        # the bundled 2026-07-09 source instead of reusing the old version.
+        echo "cleaning restored ucode build products before preflight: $(date -Is)"
+        (
+          cd openwrt
+          make package/utils/ucode/host/clean V=s
+          make package/utils/ucode/clean V=s
+        )
+        find openwrt/bin -type f \( \
+          -name 'ucode-2*.apk' -o \
+          -name 'libucode*.apk' -o \
+          -name 'ucode-mod-*.apk' \
+        \) -delete
+        if find openwrt/bin -type f \( \
+          -name 'ucode-2*.apk' -o \
+          -name 'libucode*.apk' -o \
+          -name 'ucode-mod-*.apk' \
+        \) -print -quit | grep -q .; then
+          echo 'stale ucode APK archives survived cleanup' >&2
+          exit 1
+        fi
+        echo "stale ucode build products removed"
         df -h .
         echo "checkpoint restored: $(date -Is)"
 
