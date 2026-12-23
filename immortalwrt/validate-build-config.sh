@@ -39,5 +39,12 @@ grep -qx 'uci -q set luci.main.mediaurlbase=/luci-static/maofan' "$theme_hook" |
 [[ ! -e "${theme_hook%/*}/30-luci-theme-maofan" ]] ||
 	fail "stale MaoFan hook would race with the final 99- hook"
 
+batman_hacks="$source_root/feeds/packages/net/batman-adv/src/compat-hacks.h"
+grep -q '^PKG_VERSION:=2026\.3$' "$source_root/feeds/packages/net/batman-adv/Makefile" ||
+	fail "batman-adv is not pinned to the compatible 2026.3 recipe"
+grep -q '^#include <linux/crc32c.h>$' "$batman_hacks" ||
+	fail "batman-adv compat header lacks the pre-6.15 crc32c include"
+
+
 echo "Validated APK-only build config, no Argon, and final-order MaoFan theme hook."
 grep -E '^CONFIG_PACKAGE_(luci-app-openclash|luci-app-passwall|luci-theme-maofan|luci-app-maofan|maofan-data|maofan-stun|xray-core)=y$' "$cfg" || true
