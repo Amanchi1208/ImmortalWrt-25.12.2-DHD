@@ -365,6 +365,10 @@ grep -q '^#include <linux/crc32c.h>$' "$batman_hacks" || {
     echo "DHD 25.12 compatibility: batman-adv compat header lacks crc32c include" >&2
     exit 1
 }
+grep -Eq '^[[:space:]]*DEPENDS:=.*\+kmod-lib-crc32c([[:space:]]|$)' "$batman_makefile" || {
+    echo "DHD 25.12 compatibility: batman-adv recipe lacks kmod-lib-crc32c dependency" >&2
+    exit 1
+}
 
 # ucode 2026.01.16 assigns const string pointers to char * in lib.c,
 # compiler.c and lib/resolv.c. Under GCC's C23 semantics those discarded-
