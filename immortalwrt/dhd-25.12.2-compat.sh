@@ -9,6 +9,18 @@
 set -euo pipefail
 DHD_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# The packages feed pin for dhd.3 no longer ships libs/libffi, although
+# glib2-gobject and glib2-gio still declare +libffi. With no system libffi,
+# GLib's Meson build silently bundled its own libffi.so.8 and the OpenWrt
+# dependency check then rejected the package as having no provider for it.
+# Restore the 3.4.7 recipe that shipped with the dhd.2 feed pin so the normal
+# libffi package is built first and GLib links to the packaged library.
+if [ ! -f feeds/packages/libs/libffi/Makefile ]; then
+    install -d package/libs/libffi
+    install -m 0644 "$DHD_SCRIPT_DIR/libffi/Makefile" package/libs/libffi/Makefile
+    echo "restored missing libffi recipe: package/libs/libffi"
+fi
+
 python3 - <<'PY'
 from pathlib import Path
 import shutil
