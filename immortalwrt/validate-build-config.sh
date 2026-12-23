@@ -44,6 +44,9 @@ grep -q '^PKG_VERSION:=2026\.3$' "$source_root/feeds/packages/net/batman-adv/Mak
 	fail "batman-adv is not pinned to the compatible 2026.3 recipe"
 grep -q '^#include <linux/crc32c.h>$' "$batman_hacks" ||
 	fail "batman-adv compat header lacks the pre-6.15 crc32c include"
+grep -Eq '^[[:space:]]*DEPENDS:=.*\+kmod-lib-crc32c([[:space:]]|$)' \
+	"$source_root/feeds/packages/net/batman-adv/Makefile" ||
+	fail "batman-adv recipe does not depend on kmod-lib-crc32c for its libcrc32c.ko reference"
 
 
 echo "Validated APK-only build config, no Argon, and final-order MaoFan theme hook."
