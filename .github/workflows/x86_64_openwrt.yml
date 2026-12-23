@@ -375,11 +375,26 @@ jobs:
 
     - name: Assemble firmware image
       run: |
+        set -o pipefail
         cd openwrt
         echo "assemble image with $(nproc) jobs: $(date -Is)"
-        make -j$(nproc)
-        echo "image build finished: $(date -Is)"
-        ls -lh bin/targets/x86/64/
+        if make -j$(nproc) V=s > "$GITHUB_WORKSPACE/assemble-debug.log" 2>&1; then
+          echo "image build finished: $(date -Is)"
+          ls -lh bin/targets/x86/64/
+        else
+          rc=$?
+          echo "ASSEMBLE_FAILED exit=$rc"
+          echo "=== last 500 lines of verbose assemble log ==="
+          tail -n 500 "$GITHUB_WORKSPACE/assemble-debug.log"
+          echo "=== recently modified files under openwrt/logs ==="
+          find logs -type f -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -n 30 | cut -d' ' -f2-
+          echo "=== newest package build/install log tails ==="
+          find logs -type f \( -name 'install.txt' -o -name 'index.txt' -o -name 'compile.txt' \) -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -n 8 | cut -d' ' -f2- | while IFS= read -r lf; do
+            echo "--- $lf"
+            tail -n 120 "$lf" || true
+          done
+          exit "$rc"
+        fi
 
     - name: Verify packaged firmware contents
       run: bash immortalwrt/verify-firmware.sh openwrt/bin/targets/x86/64
