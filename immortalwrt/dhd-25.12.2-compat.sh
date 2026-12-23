@@ -336,6 +336,30 @@ else:
     print(f"already prepared or not cloned yet: {new_mosdns}")
 PY
 
+# The refreshed packages feed moved batman-adv to 2026.4.  Its recipe
+# removed the compatibility code for kernels older than 6.18.60 and dropped
+# the old kernel-6.12 dependency handling; ImmortalWrt 25.12.2 is still on
+# Linux 6.12.103.  Keep the rest of the refreshed feed, but restore the
+# immediately preceding batman-adv 2026.3-r3 recipe and its compat header.
+batman_feed_dir="feeds/packages/net/batman-adv"
+batman_makefile="$batman_feed_dir/Makefile"
+if [ ! -f "$batman_makefile" ]; then
+    echo "DHD 25.12 compatibility: batman-adv feed recipe not found" >&2
+    exit 1
+fi
+if grep -q '^PKG_VERSION:=2026\.4$' "$batman_makefile"; then
+    install -m 0644 "$DHD_SCRIPT_DIR/batman-adv-compat/Makefile" \
+        "$batman_makefile"
+    install -m 0644 "$DHD_SCRIPT_DIR/batman-adv-compat/src/compat-hacks.h" \
+        "$batman_feed_dir/src/compat-hacks.h"
+    echo "restored kernel-6.12-compatible batman-adv 2026.3-r3 recipe"
+elif grep -q '^PKG_VERSION:=2026\.3$' "$batman_makefile"; then
+    echo "already prepared: batman-adv 2026.3"
+else
+    echo "DHD 25.12 compatibility: unexpected batman-adv feed version" >&2
+    exit 1
+fi
+
 # ucode 2026.01.16 assigns const string pointers to char * in lib.c,
 # compiler.c and lib/resolv.c. Under GCC's C23 semantics those discarded-
 # qualifiers warnings are errors under -Werror, breaking the host-tools build.

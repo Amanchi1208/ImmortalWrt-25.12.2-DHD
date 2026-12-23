@@ -223,6 +223,14 @@ jobs:
         # tar restore the original mtimes of build_dir/staging_dir.
         find openwrt -exec touch -h -d '2000-01-01 00:00:00 UTC' {} +
         tar --zstd -xf "$checkpoint" -C "$GITHUB_WORKSPACE"
+        # The checkpoint from the failed packages run contains a partial
+        # batman-adv 2026.4 directory. That recipe needs Linux >= 6.18.60,
+        # while this source tree is still on 6.12. The DHD compatibility hook
+        # restores 2026.3; discard only batman-adv's failed artifacts/stamps
+        # so make actually rebuilds it with the compatible recipe.
+        rm -rf openwrt/build_dir/target-*/batman-adv-* || true
+        find openwrt/bin openwrt/staging_dir -name '*batman-adv*' \
+          -exec rm -rf {} + 2>/dev/null || true
         # Older checkpoints were made before the restored libffi recipe existed,
         # so their .config has no libffi package symbol. Staging the library is
         # not enough: it must also be enabled so its APK is built and registered
@@ -255,6 +263,13 @@ jobs:
           exit 1
         fi
         echo "glib2 preflight passed: $(date -Is)"
+        echo "batman-adv compatibility preflight: $(date -Is)"
+        if ! make package/feeds/packages/batman-adv/compile V=s 2>&1 | tee "$GITHUB_WORKSPACE/batman-adv-debug.log"; then
+          echo "batman-adv preflight failed"
+          tail -n 120 openwrt/logs/package/feeds/packages/batman-adv/compile.txt || true
+          exit 1
+        fi
+        echo "batman-adv preflight passed: $(date -Is)"
         echo "package compile with $(nproc) jobs: $(date -Is)"
         make -j$(nproc) package/compile 2>&1 | tee "$GITHUB_WORKSPACE/package-compile.log"
         echo "package compile finished: $(date -Is)"
