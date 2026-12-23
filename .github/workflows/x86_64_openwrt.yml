@@ -250,6 +250,14 @@ jobs:
           echo 'CONFIG_PACKAGE_libffi=y' >> openwrt/.config
           grep -q '^CONFIG_PACKAGE_libffi=y$' openwrt/.config
           echo "enabled restored libffi package in restored config"
+          for kmod in kmod-crypto-hash kmod-crypto-crc32c kmod-lib-crc32c; do
+            sed -i "/^# CONFIG_PACKAGE_${kmod} is not set$/d; /^CONFIG_PACKAGE_${kmod}=/d" openwrt/.config
+            echo "CONFIG_PACKAGE_${kmod}=y" >> openwrt/.config
+          done
+          grep -q '^CONFIG_PACKAGE_kmod-crypto-crc32c=y$' openwrt/.config
+          grep -q '^CONFIG_PACKAGE_kmod-lib-crc32c=y$' openwrt/.config
+          grep -q '^CONFIG_PACKAGE_kmod-crypto-hash=y$' openwrt/.config
+          echo "enabled restored libcrc32c kernel modules in restored config"
         fi
         df -h .
         echo "checkpoint restored: $(date -Is)"
