@@ -237,6 +237,11 @@ jobs:
           echo "host ucode preflight failed"
           exit 1
         fi
+        echo "glib2 diagnostic preflight: $(date -Is)"
+        if ! make package/feeds/packages/glib2/compile V=s 2>&1 | tee "$GITHUB_WORKSPACE/glib2-debug.log"; then
+          echo "glib2 preflight failed"
+          exit 1
+        fi
         echo "package compile with $(nproc) jobs: $(date -Is)"
         make -j$(nproc) package/compile 2>&1 | tee "$GITHUB_WORKSPACE/package-compile.log"
         echo "package compile finished: $(date -Is)"
@@ -272,6 +277,10 @@ jobs:
       run: |
         echo "Package compilation failed. The partial checkpoint was saved for resume."
         tail -n 100 "$GITHUB_WORKSPACE/ucode-host-debug.log" || true
+        echo "=== glib2 diagnostic preflight tail ==="
+        tail -n 220 "$GITHUB_WORKSPACE/glib2-debug.log" || true
+        echo "=== glib2 package compile log tail ==="
+        tail -n 220 openwrt/logs/package/feeds/packages/glib2/compile.txt || true
         tail -n 100 "$GITHUB_WORKSPACE/package-compile.log" || true
         echo "=== Build logs for the newest failed host tools ==="
         find openwrt/logs -type f -name compile.txt -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -5 | while read -r ts log; do
