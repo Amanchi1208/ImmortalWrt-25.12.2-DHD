@@ -277,12 +277,27 @@ jobs:
     # Persist compiled packages even when compilation fails part-way.  The next
     # manual run can pass this run id as packages_run_id and continue from here.
     - name: Pack package checkpoint
+      id: pack_checkpoint
       if: always() && steps.compile_packages.outcome != 'skipped'
       continue-on-error: true
+      env:
+        COMPILE_OUTCOME: ${{ steps.compile_packages.outcome }}
       run: |
+        set -euo pipefail
         cd "$GITHUB_WORKSPACE"
+        # Max space before writing the archive. A full package compile can
+        # leave only ~13 GB free while the zstd archive needs ~14-15 GB.
+        # After a failed compile there is no image assembly in this run, so
+        # the source downloads, tmp, and git metadata (none of which are in
+        # the archive) can be safely discarded. Keep dl on success because
+        # image assembly still follows in the same workspace.
+        if [ "$COMPILE_OUTCOME" != "success" ]; then
+          echo "compile outcome=$COMPILE_OUTCOME; deleting unarchived downloads before packing"
+          rm -rf openwrt/dl openwrt/tmp openwrt/.git
+        fi
         df -h "$GITHUB_WORKSPACE"
         du -sh openwrt/build_dir openwrt/staging_dir openwrt/bin
+        rm -f "$GITHUB_WORKSPACE/dhd-stage2.tar.zst" "$GITHUB_WORKSPACE/dhd-stage2.tar.zst.sha256"
         tar --exclude='openwrt/dl' --exclude='openwrt/tmp' --exclude='openwrt/.git' -I 'zstd -T0 -3' -cf "$GITHUB_WORKSPACE/dhd-stage2.tar.zst" openwrt/staging_dir openwrt/build_dir openwrt/bin openwrt/.config
         ls -lh "$GITHUB_WORKSPACE/dhd-stage2.tar.zst"
         zstd -t "$GITHUB_WORKSPACE/dhd-stage2.tar.zst"
@@ -290,7 +305,9 @@ jobs:
         df -h "$GITHUB_WORKSPACE"
 
     - name: Save package checkpoint
-      if: always() && steps.compile_packages.outcome != 'skipped'
+      # Never upload a truncated archive: earlier a disk-full zstd failure was
+      # masked by continue-on-error and produced a corrupt 13 GB checkpoint.
+      if: always() && steps.compile_packages.outcome != 'skipped' && steps.pack_checkpoint.outcome == 'success'
       continue-on-error: true
       uses: actions/upload-artifact@v4
       with:
