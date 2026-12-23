@@ -223,12 +223,20 @@ jobs:
         # tar restore the original mtimes of build_dir/staging_dir.
         find openwrt -exec touch -h -d '2000-01-01 00:00:00 UTC' {} +
         tar --zstd -xf "$checkpoint" -C "$GITHUB_WORKSPACE"
-        # The checkpoint from the failed packages run contains a partial
-        # batman-adv 2026.4 directory. That recipe needs Linux >= 6.18.60,
-        # while this source tree is still on 6.12. The DHD compatibility hook
-        # restores 2026.3; discard only batman-adv's failed artifacts/stamps
-        # so make actually rebuilds it with the compatible recipe.
-        rm -rf openwrt/build_dir/target-*/batman-adv-* || true
+        # The checkpoint also restores prepared source trees under
+        # openwrt/build_dir/target-*/linux-*/.  A prior run may contain an older
+        # batman-adv or an older compat-hacks.h there; deleting only one level
+        # would miss it. Remove every batman-adv build tree and its stamps so
+        # make unpacks the refreshed feed source with the fixed header again.
+        find openwrt/build_dir -type d -name 'batman-adv-*' -prune \
+          -exec rm -rf {} +
+        if find openwrt/build_dir -type d -name 'batman-adv-*' -print -quit \
+          | grep -q .; then
+          echo 'stale batman-adv build directory survived cleanup' >&2
+          exit 1
+        fi
+        grep -Eq '^[[:space:]]*#include[[:space:]]+<linux/crc32c\.h>' \
+          openwrt/feeds/packages/net/batman-adv/src/compat-hacks.h
         find openwrt/bin openwrt/staging_dir -name '*batman-adv*' \
           -exec rm -rf {} + 2>/dev/null || true
         # Older checkpoints were made before the restored libffi recipe existed,
