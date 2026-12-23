@@ -237,6 +237,8 @@ jobs:
         fi
         grep -Eq '^[[:space:]]*#include[[:space:]]+<linux/crc32c\.h>' \
           openwrt/feeds/packages/net/batman-adv/src/compat-hacks.h
+        grep -Eq '^[[:space:]]*DEPENDS:=.*\+kmod-lib-crc32c([[:space:]]|$)' \
+          openwrt/feeds/packages/net/batman-adv/Makefile
         find openwrt/bin openwrt/staging_dir -name '*batman-adv*' \
           -exec rm -rf {} + 2>/dev/null || true
         # Older checkpoints were made before the restored libffi recipe existed,
