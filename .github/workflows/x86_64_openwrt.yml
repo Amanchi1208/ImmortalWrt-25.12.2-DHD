@@ -223,6 +223,16 @@ jobs:
         # tar restore the original mtimes of build_dir/staging_dir.
         find openwrt -exec touch -h -d '2000-01-01 00:00:00 UTC' {} +
         tar --zstd -xf "$checkpoint" -C "$GITHUB_WORKSPACE"
+        # Older checkpoints were made before the restored libffi recipe existed,
+        # so their .config has no libffi package symbol. Staging the library is
+        # not enough: it must also be enabled so its APK is built and registered
+        # as the provider of libffi.so.8 for dependent packages such as GLib.
+        if [ -f openwrt/.config ]; then
+          sed -i '/^# CONFIG_PACKAGE_libffi is not set$/d; /^CONFIG_PACKAGE_libffi=/d' openwrt/.config
+          echo 'CONFIG_PACKAGE_libffi=y' >> openwrt/.config
+          grep -q '^CONFIG_PACKAGE_libffi=y$' openwrt/.config
+          echo "enabled restored libffi package in restored config"
+        fi
         df -h .
         echo "checkpoint restored: $(date -Is)"
 
