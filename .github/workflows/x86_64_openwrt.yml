@@ -31,12 +31,14 @@ jobs:
     - name: Maximize build space
       uses: easimon/maximize-build-space@master
       with:
-        root-reserve-mb: 8192
+        root-reserve-mb: 16384
+        temp-reserve-mb: 8192
         swap-size-mb: 1024
         remove-dotnet: 'true'
         remove-android: 'true'
         remove-haskell: 'true'
         remove-codeql: 'true'
+        remove-docker-images: 'true'
 
     - name: Check out the project branch
       uses: actions/checkout@main
@@ -133,12 +135,14 @@ jobs:
     - name: Maximize build space
       uses: easimon/maximize-build-space@master
       with:
-        root-reserve-mb: 8192
+        root-reserve-mb: 16384
+        temp-reserve-mb: 8192
         swap-size-mb: 1024
         remove-dotnet: 'true'
         remove-android: 'true'
         remove-haskell: 'true'
         remove-codeql: 'true'
+        remove-docker-images: 'true'
 
     - name: Check out the project branch
       uses: actions/checkout@main
@@ -259,6 +263,12 @@ jobs:
           grep -q '^CONFIG_PACKAGE_kmod-crypto-hash=y$' openwrt/.config
           echo "enabled restored libcrc32c kernel modules in restored config"
         fi
+        # The downloaded artifact contains the same ~14 GiB archive that was
+        # just unpacked into openwrt/. Keeping both copies exhausted the build
+        # volume before Pack package checkpoint could finish. Reclaim the
+        # compressed copy now that extraction and validation have succeeded.
+        rm -rf "$GITHUB_WORKSPACE/dhd-packages" "$GITHUB_WORKSPACE/dhd-checkpoint"
+        echo "removed downloaded checkpoint archive after successful restore"
         df -h .
         echo "checkpoint restored: $(date -Is)"
 
@@ -334,6 +344,17 @@ jobs:
         compression-level: 0
         if-no-files-found: error
         retention-days: 3
+
+    - name: Reclaim local checkpoint archive before assembling image
+      # Save uploads the archive to the Actions artifact store. The local copy
+      # is no longer needed; removing it restores ~14 GiB for image assembly.
+      # Run even when saving failed, so an ENOSPC partial archive cannot block
+      # the assembly that follows a successful package compile.
+      if: always() && steps.compile_packages.outcome == 'success'
+      run: |
+        rm -f "$GITHUB_WORKSPACE/dhd-stage2.tar.zst" "$GITHUB_WORKSPACE/dhd-stage2.tar.zst.sha256"
+        echo "checkpoint archive no longer occupies the build volume"
+        df -h "$GITHUB_WORKSPACE"
 
     - name: Stop on package compilation failure
       if: steps.compile_packages.outcome != 'success'
