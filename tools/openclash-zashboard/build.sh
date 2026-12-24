@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Rebuild only the LuCI OpenClash package on top of the exact ImmortalWrt
+# 25.12.2 recipe used by the dhd.3 image, with the static Zashboard frontend
+# replaced by a pinned official release. The firmware itself is not rebuilt.
+
+SDK_URL="https://downloads.immortalwrt.org/releases/25.12.2/targets/x86/64/immortalwrt-sdk-25.12.2-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
+SDK_SHA256="4d4631f134c2f27215a91aa7ef5bf9a01ea96c2450d3b8a5c38048c32462ac60"
+LUCI_COMMIT="5ee584a3bab1e8766c1adc9e0aae260ee766584d"
+OPENCLASH_UPSTREAM_VERSION="0.48.002"
+OPENCLASH_PACKAGE_VERSION="0.48.002.1"
+ZASHBOARD_VERSION="v3.30.0"
+ZASHBOARD_ZIP_SHA256="1f91c014e61e768240a86ad0a9bd565b247ec5a0e26b125fb5d19076682905b7"
+ZASHBOARD_RELEASE_URL="https://github.com/Zephyruso/zashboard/releases/download/${ZASHBOARD_VERSION}/dist.zip"
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+WORK_DIR="${RUNNER_TEMP:-/tmp}/openclash-zashboard-build"
+OUT_DIR="${REPO_ROOT}/openclash-zashboard-out"
+LOG_FILE="${WORK_DIR}/compile.log"
+
+mkdir -p "${WORK_DIR}" "${OUT_DIR}"
+rm -rf "${WORK_DIR}"/*
+find "${OUT_DIR}" -mindepth 1 -maxdepth 1 -type f -delete
+
+echo "== Download official ImmortalWrt SDK =="
+curl --fail --location --silent --show-error --retry 5 --retry-delay 5 \
+  --output "${WORK_DIR}/sdk.tar.zst" "${SDK_URL}"
+echo "${SDK_SHA256}  ${WORK_DIR}/sdk.tar.zst" | sha256sum -c -
+tar --zstd -xf "${WORK_DIR}/sdk.tar.zst" -C "${WORK_DIR}"
+SDK_DIR="$(find "${WORK_DIR}" -mindepth 1 -maxdepth 1 -type d -name 'immortalwrt-sdk-*' -print -quit)"
+if [ -z "${SDK_DIR}" ]; then
+  echo "ERROR: ImmortalWrt SDK directory was not found after extraction" >&2
+  exit 1
+fi
+echo "SDK_DIR=${SDK_DIR}"
+
+echo "== Check out pinned luci-app-openclash source at ${LUCI_COMMIT} =="
+git init "${WORK_DIR}/luci-src"
+git -C "${WORK_DIR}/luci-src" remote add origin https://github.com/immortalwrt/luci.git
+git -C "${WORK_DIR}/luci-src" sparse-checkout init --cone
+git -C "${WORK_DIR}/luci-src" sparse-checkout set applications/luci-app-openclash
+git -C "${WORK_DIR}/luci-src" fetch --depth 1 origin "${LUCI_COMMIT}"
+git -C "${WORK_DIR}/luci-src" checkout --detach FETCH_HEAD
+test "$(git -C "${WORK_DIR}/luci-src" rev-parse HEAD)" = "${LUCI_COMMIT}"
+
+PKG_DIR="${WORK_DIR}/luci-src/applications/luci-app-openclash"
+PKG_MAKEFILE="${PKG_DIR}/Makefile"
+ZASH_DIR="${PKG_DIR}/root/usr/share/openclash/ui/zashboard"
+
+echo "== Download and verify Zashboard ${ZASHBOARD_VERSION} dist.zip =="
+curl --fail --location --silent --show-error --retry 5 --retry-delay 5 \
+  --output "${WORK_DIR}/zashboard.zip" "${ZASHBOARD_RELEASE_URL}"
+echo "${ZASHBOARD_ZIP_SHA256}  ${WORK_DIR}/zashboard.zip" | sha256sum -c -
+mkdir -p "${WORK_DIR}/zashboard-unzip"
+unzip -q "${WORK_DIR}/zashboard.zip" -d "${WORK_DIR}/zashboard-unzip"
+test -f "${WORK_DIR}/zashboard-unzip/dist/index.html"
+test -f "${WORK_DIR}/zashboard-unzip/dist/assets/index-dYB51AKU.js"
+grep -Fq 'index-dYB51AKU.js' "${WORK_DIR}/zashboard-unzip/dist/index.html"
+grep -Fq '3.30.0' "${WORK_DIR}/zashboard-unzip/dist/assets/index-dYB51AKU.js"
+
+echo "== Replace vendored Zashboard and give the local rebuild a higher version =="
+grep -Fxq "PKG_VERSION:=${OPENCLASH_UPSTREAM_VERSION}" "${PKG_MAKEFILE}"
+sed -i "s/^PKG_VERSION:=${OPENCLASH_UPSTREAM_VERSION}$/PKG_VERSION:=${OPENCLASH_PACKAGE_VERSION}/" "${PKG_MAKEFILE}"
+grep -Fxq "PKG_VERSION:=${OPENCLASH_PACKAGE_VERSION}" "${PKG_MAKEFILE}"
+rm -rf "${ZASH_DIR}"
+mkdir -p "${ZASH_DIR}"
+cp -a "${WORK_DIR}/zashboard-unzip/dist/." "${ZASH_DIR}/"
+test "$(find "${ZASH_DIR}" -type f | wc -l)" -eq 322
+grep -Fq 'index-dYB51AKU.js' "${ZASH_DIR}/index.html"
+
+echo "== Compile only luci-app-openclash using the official SDK =="
+mkdir -p "${SDK_DIR}/package/custom"
+rm -rf "${SDK_DIR}/package/custom/luci-app-openclash"
+cp -a "${PKG_DIR}" "${SDK_DIR}/package/custom/luci-app-openclash"
+cd "${SDK_DIR}"
+make defconfig > "${WORK_DIR}/defconfig.log" 2>&1
+if ! grep -q '^CONFIG_PACKAGE_luci-app-openclash=' .config; then
+  echo 'CONFIG_PACKAGE_luci-app-openclash=m' >> .config
+  make defconfig >> "${WORK_DIR}/defconfig.log" 2>&1
+fi
+grep '^CONFIG_PACKAGE_luci-app-openclash=' .config
+make -j"$(nproc)" V=s package/luci-app-openclash/compile 2>&1 | tee "${LOG_FILE}"
+
+mapfile -t APKS < <(find "${SDK_DIR}/bin" -type f -name 'luci-app-openclash-*.apk' -print)
+if [ "${#APKS[@]}" -ne 1 ]; then
+  echo "ERROR: expected exactly one built luci-app-openclash APK, found ${#APKS[@]}" >&2
+  printf '%s\n' "${APKS[@]}" >&2
+  exit 1
+fi
+APK="${APKS[0]}"
+APK_NAME="$(basename "${APK}")"
+cp -a "${APK}" "${OUT_DIR}/${APK_NAME}"
+(cd "${OUT_DIR}" && sha256sum "${APK_NAME}" > SHA256SUMS)
+
+{
+  echo "package=luci-app-openclash"
+  echo "package_version=${OPENCLASH_PACKAGE_VERSION}"
+  echo "upstream_version=${OPENCLASH_UPSTREAM_VERSION}"
+  echo "luci_source_commit=${LUCI_COMMIT}"
+  echo "zashboard_version=${ZASHBOARD_VERSION}"
+  echo "zashboard_dist_zip_sha256=${ZASHBOARD_ZIP_SHA256}"
+  echo "sdk_url=${SDK_URL}"
+  echo "sdk_sha256=${SDK_SHA256}"
+  echo "recipe_commit=${GITHUB_SHA:-local}"
+  echo "built_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+} > "${OUT_DIR}/build-info.txt"
+
+echo "== Built package =="
+ls -lh "${OUT_DIR}"
+cat "${OUT_DIR}/SHA256SUMS"

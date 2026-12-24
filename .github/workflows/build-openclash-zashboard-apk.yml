@@ -1,0 +1,38 @@
+name: openclash-zashboard-apk
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/openclash-zashboard-3.30.0
+    paths:
+      - .github/workflows/build-openclash-zashboard-apk.yml
+      - tools/openclash-zashboard/build.sh
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build OpenClash APK with Zashboard v3.30.0
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the recipe
+        uses: actions/checkout@v4
+
+      - name: Install archive tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends zstd unzip gawk
+
+      - name: Build patched package in the official ImmortalWrt SDK
+        run: bash tools/openclash-zashboard/build.sh
+
+      - name: Upload OpenClash package and checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: openclash-zashboard-v3.30.0
+          path: openclash-zashboard-out/*
+          if-no-files-found: error
+          retention-days: 30
