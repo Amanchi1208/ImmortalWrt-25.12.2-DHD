@@ -27,8 +27,10 @@ jobs:
             --name dhd-immortalwrt-25.12.2-x86_64 \
             --dir incoming
           ls -lh incoming
-          sha256sum incoming/*
-          test "$(stat -c %s incoming/*)" = "1296374880"
+          sha256sum incoming/immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz
+          echo "d7c37ec41399fd09bf4b8b26ff9b864bbc6326c70d6ed0fa5bfcd8c6e6e6ac93  incoming/immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz" | sha256sum -c -
+          sha256sum incoming/sha256sums
+          cat incoming/sha256sums
 
       - name: Stage on draft release for verified local download
         env:
@@ -36,8 +38,8 @@ jobs:
           RELAY_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          for f in incoming/*; do
-            gh release upload "$RELAY_TAG" "$f" \
-              --repo "$GITHUB_REPOSITORY" \
-              --clobber
-          done
+          gh release upload "$RELAY_TAG" \
+            incoming/immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz \
+            incoming/sha256sums \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
