@@ -10,7 +10,7 @@
 - 最新固件是 **v25.12.2-dhd.3**：由 `main` 的提交 [`50fc575`](https://github.com/Amanchi1208/ImmortalWrt-25.12.2-DHD-x86_64/commit/50fc5758d4bf789bd0c7fbaba170a9612504b64c) 构建，GitHub Actions [run 51452230093](https://github.com/Amanchi1208/ImmortalWrt-25.12.2-DHD-x86_64/actions/runs/51452230093) 的 `packages-image` job 成功。复用了已验证的 bootstrap / package 检查点（bootstrap job 因此显示 skipped），完成编译、打包、组装、内容校验与上传。Release 提供 EFI 合并刷机镜像 `immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz`（239,014,256 字节）。
 - 本版**彻底移除 Argon 主题套件**（`luci-theme-argon`、`luci-app-argon-config`、`luci-i18n-argon-config-zh-cn` 均不在安装清单），并移除旧的早序 MaoFan 钩子，改用 `etc/uci-defaults/99-luci-theme-maofan` 在首启最后设置 `/luci-static/maofan`。PVE 全新首启和热重启后，UCI 与 LuCI HTTP 均确认默认主题是 MaoFan，Argon 资源为 404。
 - 继续保持 **APK-only**：没有 `opkg` 兼容命令，没有 `luci-app-store` / `luci-lib-ipkg` / iStore，也不是“安装后禁用”。MaoFan 主题、应用、数据与 Stun 组件仍编入镜像。
-- 2026-12-24 在 PVE 新建隔离的 VM106 做了独立验证：EFI 首次启动、805 个运行包与 manifest 逐项一致、默认主题、APK-only、LAN `192.168.11.1/24` 与 WAN `eth1` DHCP 配置、正常重启持久性。详细证据与验证边界见 Release 附件 `firmware-51452230093-verification.md`；上一版实测发现的默认主题被 Argon 覆盖的问题已在本版修复。
+- 2026-12-24 在 PVE 新建的 VM106 做了独立验证：EFI 首次启动、805 个运行包与 manifest 逐项一致、默认 MaoFan 主题、APK-only 及重启持久性均通过。随后按实际硬件拓扑复验：WAN 直通 I226-V `0000:02:00.0`（guest `eth1`/`igc`，由真实小米路由器 DHCP 取得 `192.168.31.221/24`，网关/DNS `192.168.31.1`）；LAN 不直通，guest `eth0`/virtio → PVE `vmbr0` → 宿主机 `nic1`（USB RTL8156B），VM 运行态 LAN 设为 `10.0.12.2/24`。经该 LAN 访问 LuCI 只加载 MaoFan 资产（Argon 404），PVE 经其 DNS/HTTPS 正常，重启后配置与 805 个 APK 包保持。镜像默认 LAN 仍为 `192.168.11.1/24`；详细证据与验证边界见 Release 附件 `firmware-51452230093-verification.md`；上一版实测发现的首启超时问题已在本版修复。
 - 软件包全量对账：相对 dhd.2，最终安装包 805 个（dhd.2 为 810）：新增 13、移除 18、同名包版本字符串变化 200、未变 592。**200 项包含升级、重建和回退，不是 200 个都升级**；移除项包括主动删除的 Argon 三包，其余来自 feed/配方及依赖选择变化，无编译失败包。完整清单见 Release 附件 `v25.12.2-dhd.3-package-changes.md` 与 manifest。
 
 ## 下载已编译固件
@@ -102,7 +102,7 @@ d7c37ec41399fd09bf4b8b26ff9b864bbc6326c70d6ed0fa5bfcd8c6e6e6ac93
 
 ## 默认设置与提示
 
-- 固件默认管理 IP：`192.168.11.1/24`（LAN `eth0`），默认 WAN 为 `eth1` DHCP；实际硬件刷机时网口名请按设备识别。初始用户名 `root`，密码 `password`。首次联网前请修改密码。
+- 固件默认管理 IP：`192.168.11.1/24`（LAN `eth0`），默认 WAN 为 `eth1` DHCP；实际硬件刷机时网口名请按设备识别。本次真实拓扑复验仅在 PVE VM106 的运行态把 LAN 设为 `10.0.12.2/24`，没有改镜像默认值。初始用户名 `root`，密码 `password`。首次联网前请修改密码。
 - 默认 LuCI 主题为 MaoFan，旧的 Argon 主题套件已移除；软件包管理使用 APK（`apk`），不包含 `opkg` 兼容命令或旧版 iStore。
 - 本次 Release 提供的是 `immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz`（EFI 合并镜像）；如需 Legacy BIOS 或完整镜像，请用 Actions artifact，刷机前核对启动方式和校验和。
 - 本仓库是社区移植，不提供可用性保证；原项目及第三方的许可证、商标和免责声明仍归各自权利人。许可证文本见 [COPYING](COPYING)。
