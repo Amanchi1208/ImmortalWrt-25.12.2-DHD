@@ -1,0 +1,43 @@
+name: relay-dhd3-artifact
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Draft release tag that receives the built firmware ZIP
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download successful firmware artifact inside GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming
+          gh run download 51452230093 \
+            --repo "$GITHUB_REPOSITORY" \
+            --name dhd-immortalwrt-25.12.2-x86_64 \
+            --dir incoming
+          ls -lh incoming
+          sha256sum incoming/*
+          test "$(stat -c %s incoming/*)" = "1296374880"
+
+      - name: Stage on draft release for verified local download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELAY_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          for f in incoming/*; do
+            gh release upload "$RELAY_TAG" "$f" \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+          done
