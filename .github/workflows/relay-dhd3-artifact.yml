@@ -32,14 +32,18 @@ jobs:
           sha256sum incoming/sha256sums
           cat incoming/sha256sums
 
-      - name: Stage on draft release for verified local download
+      - name: Stage validation metadata on draft release
         env:
           GH_TOKEN: ${{ github.token }}
           RELAY_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           gh release upload "$RELAY_TAG" \
-            incoming/immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz \
-            incoming/sha256sums \
+            incoming/immortalwrt-x86-64-generic.manifest \
+            incoming/immortalwrt-x86-64-generic-rootfs.tar.gz \
+            incoming/config.buildinfo \
+            incoming/feeds.buildinfo \
+            incoming/version.buildinfo \
+            incoming/profiles.json \
             --repo "$GITHUB_REPOSITORY" \
             --clobber
