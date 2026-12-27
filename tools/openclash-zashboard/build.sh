@@ -39,7 +39,7 @@ echo "== Check out pinned luci-app-openclash source at ${LUCI_COMMIT} =="
 git init "${WORK_DIR}/luci-src"
 git -C "${WORK_DIR}/luci-src" remote add origin https://github.com/immortalwrt/luci.git
 git -C "${WORK_DIR}/luci-src" sparse-checkout init --cone
-git -C "${WORK_DIR}/luci-src" sparse-checkout set applications/luci-app-openclash
+git -C "${WORK_DIR}/luci-src" sparse-checkout set applications/luci-app-openclash modules/luci-base/src
 git -C "${WORK_DIR}/luci-src" fetch --depth 1 origin "${LUCI_COMMIT}"
 git -C "${WORK_DIR}/luci-src" checkout --detach FETCH_HEAD
 test "$(git -C "${WORK_DIR}/luci-src" rev-parse HEAD)" = "${LUCI_COMMIT}"
@@ -47,6 +47,13 @@ test "$(git -C "${WORK_DIR}/luci-src" rev-parse HEAD)" = "${LUCI_COMMIT}"
 PKG_DIR="${WORK_DIR}/luci-src/applications/luci-app-openclash"
 PKG_MAKEFILE="${PKG_DIR}/Makefile"
 ZASH_DIR="${PKG_DIR}/root/usr/share/openclash/ui/zashboard"
+
+echo "== Build the LuCI po2lmo host tool from the same pinned LuCI source =="
+PO2LMO_SRC="${WORK_DIR}/luci-src/modules/luci-base/src"
+make -C "${PO2LMO_SRC}" po2lmo LDFLAGS="-lm"
+install -D -m 0755 "${PO2LMO_SRC}/po2lmo" "${WORK_DIR}/bin/po2lmo"
+export PATH="${WORK_DIR}/bin:${PATH}"
+test -x "${WORK_DIR}/bin/po2lmo"
 
 echo "== Download and verify Zashboard ${ZASHBOARD_VERSION} dist.zip =="
 curl --fail --location --silent --show-error --retry 5 --retry-delay 5 \
