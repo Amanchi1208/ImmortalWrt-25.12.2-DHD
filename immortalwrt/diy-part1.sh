@@ -49,6 +49,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 rm -rf package/maofan
 cp -a "$SCRIPT_DIR/maofan" package/maofan
 
+# HomeLab OS is a repo-local package. Generate its prebuilt payload first with
+# tools/homelab-os/build-package.sh (the CI workflow does this before this hook).
+rm -rf package/homelab-os
+cp -a "$SCRIPT_DIR/homelab-os" package/homelab-os
+
 # Compatibility patches run after all additional feeds have been cloned.
 # In particular, the mosdns fix must see the sbwml checkout above.
 bash "$SCRIPT_DIR/dhd-25.12.2-compat.sh"

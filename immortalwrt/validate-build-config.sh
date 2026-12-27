@@ -29,6 +29,15 @@ for required in luci-theme-maofan luci-app-maofan maofan-data maofan-stun; do
 		fail "required MaoFan source is missing: ${required}"
 done
 
+grep -qx 'CONFIG_PACKAGE_homelab-os=y' "$cfg" ||
+	fail "required HomeLab OS package is not selected: homelab-os"
+[[ -f "$source_root/package/homelab-os/Makefile" ]] ||
+	fail "required HomeLab OS package source is missing"
+[[ -x "$source_root/package/homelab-os/payload/usr/local/bin/homelab-agent" ]] ||
+	fail "HomeLab OS binary payload is missing; run tools/homelab-os/build-package.sh"
+[[ -s "$source_root/package/homelab-os/payload/usr/share/homelab-os/dist/index.html" ]] ||
+	fail "HomeLab OS web payload is missing; run tools/homelab-os/build-package.sh"
+
 [[ -x "$source_root/package/maofan/maofan-data/root/usr/libexec/maofan-upgrade.sh" ]] || {
 	echo "NOTE: package script executable bit is set during packaging; checking file content instead."
 }
@@ -67,5 +76,5 @@ grep -qx 'PKG_SOURCE_VERSION:=b885dd0fe1e974551fb1233ca5f3aa74d80b74d9' "$ucode_
 	fail "legacy ucode const-pointer patch still present in upgraded recipe"
 
 
-echo "Validated APK-only build config, no Argon, and final-order MaoFan theme hook."
+echo "Validated APK-only build config, no Argon, MaoFan theme hook and HomeLab OS payload."
 grep -E '^CONFIG_PACKAGE_(luci-app-openclash|luci-app-passwall|luci-theme-maofan|luci-app-maofan|maofan-data|maofan-stun|xray-core)=y$' "$cfg" || true
