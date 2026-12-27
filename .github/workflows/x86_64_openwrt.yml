@@ -65,8 +65,6 @@ jobs:
       uses: actions/setup-node@v4
       with:
         node-version: 26
-        cache: pnpm
-        cache-dependency-path: homelab-os/pnpm-lock.yaml
 
     - name: Setup Go
       uses: actions/setup-go@v5
@@ -190,8 +188,6 @@ jobs:
       uses: actions/setup-node@v4
       with:
         node-version: 26
-        cache: pnpm
-        cache-dependency-path: homelab-os/pnpm-lock.yaml
 
     - name: Setup Go
       uses: actions/setup-go@v5

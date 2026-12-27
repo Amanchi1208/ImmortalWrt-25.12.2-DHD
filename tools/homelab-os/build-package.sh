@@ -44,6 +44,7 @@ chmod 0755 "$payload/usr/local/bin/homelab-agent"
 
 cp -a "$src/dist/." "$payload/usr/share/homelab-os/dist/"
 install -m 0644 "$src/agent/site.example.json" "$payload/usr/share/homelab-os/site.example.json"
+install -m 0644 "$pkg/README.md" "$payload/usr/share/homelab-os/README"
 
 source_revision="$(git -C "$repo_root" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 {
@@ -59,6 +60,7 @@ case "$(uname -s)" in
 esac
 test -s "$payload/usr/share/homelab-os/dist/index.html"
 test -s "$payload/usr/share/homelab-os/site.example.json"
+test -s "$payload/usr/share/homelab-os/README"
 file "$payload/usr/local/bin/homelab-agent"
 ls -lh "$payload/usr/local/bin/homelab-agent" "$payload/usr/share/homelab-os/dist/index.html"
 echo "HomeLab OS package payload is ready in $payload"
