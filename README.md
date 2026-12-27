@@ -7,25 +7,26 @@
 ## 当前状态
 
 - 目标：`x86/64`，`generic`，ImmortalWrt `25.12.2`，revision `r38135-0c4cd0f9920a`。
-- 最新固件是 **v25.12.2-dhd.3**：由 `main` 的提交 [`50fc575`](https://github.com/Amanchi1208/ImmortalWrt-25.12.2-DHD-x86_64/commit/50fc5758d4bf789bd0c7fbaba170a9612504b64c) 构建，GitHub Actions [run 51452230093](https://github.com/Amanchi1208/ImmortalWrt-25.12.2-DHD-x86_64/actions/runs/51452230093) 的 `packages-image` job 成功。复用了已验证的 bootstrap / package 检查点（bootstrap job 因此显示 skipped），完成编译、打包、组装、内容校验与上传。Release 提供 EFI 合并刷机镜像 `immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz`（239,014,256 字节）。
+- 最新固件是 **v25.12.2-dhd.4（HomeLab OS 集成版）**：由 `main` 的合并提交 `d228c8c`（源码提交 `c0e43fb`）构建，GitHub Actions [run 52085170147](https://github.com/Amanchi1208/ImmortalWrt-25.12.2-DHD/actions/runs/52085170147) 的 `packages-image` job 成功。复用了已验证的 bootstrap checkpoint（bootstrap job 因此显示 skipped），完成编译、打包、组装、内容校验与上传。Release 提供 EFI 合并刷机镜像 `immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz`（246,179,501 字节）。
 - 本版**彻底移除 Argon 主题套件**（`luci-theme-argon`、`luci-app-argon-config`、`luci-i18n-argon-config-zh-cn` 均不在安装清单），并移除旧的早序 MaoFan 钩子，改用 `etc/uci-defaults/99-luci-theme-maofan` 在首启最后设置 `/luci-static/maofan`。PVE 全新首启和热重启后，UCI 与 LuCI HTTP 均确认默认主题是 MaoFan，Argon 资源为 404。
 - 继续保持 **APK-only**：没有 `opkg` 兼容命令，没有 `luci-app-store` / `luci-lib-ipkg` / iStore，也不是“安装后禁用”。MaoFan 主题、应用、数据与 Stun 组件仍编入镜像。
 - 2026-12-24 在 PVE 新建的 VM106 做了独立验证：EFI 首次启动、805 个运行包与 manifest 逐项一致、默认 MaoFan 主题、APK-only 及重启持久性均通过。随后按实际硬件拓扑复验：WAN 直通 I226-V `0000:02:00.0`（guest `eth1`/`igc`，由真实小米路由器 DHCP 取得 `192.168.31.221/24`，网关/DNS `192.168.31.1`）；LAN 不直通，guest `eth0`/virtio → PVE `vmbr0` → 宿主机 `nic1`（USB RTL8156B），VM 运行态 LAN 设为 `10.0.12.2/24`。经该 LAN 访问 LuCI 只加载 MaoFan 资产（Argon 404），PVE 经其 DNS/HTTPS 正常，重启后配置与 805 个 APK 包保持。镜像默认 LAN 仍为 `192.168.11.1/24`；详细证据与验证边界见 Release 附件 `firmware-51452230093-verification.md`；上一版实测发现的首启超时问题已在本版修复。
 - 软件包全量对账：相对 dhd.2，最终安装包 805 个（dhd.2 为 810）：新增 13、移除 18、同名包版本字符串变化 200、未变 592。**200 项包含升级、重建和回退，不是 200 个都升级**；移除项包括主动删除的 Argon 三包，其余来自 feed/配方及依赖选择变化，无编译失败包。完整清单见 Release 附件 `v25.12.2-dhd.3-package-changes.md` 与 manifest。
+- 2026-12-27 HomeLab OS 集成验证：在 PVE 创建一次性 VM100，用本次镜像首次启动到 ImmortalWrt 25.12.2 / Linux 6.12.103；`apk info` 确认 `homelab-os 1.0.0-r1`，两个 init 脚本已启用，手动启动服务后 `/api/v1/health` 返回 `ok:true`、Web 根路径 HTTP 200。验证后已销毁 VM100 并清理临时桥和测试文件；原有 VM106 未改动。证据见 Release 附件 `firmware-52085170147-verification.md`。
 
 ## 下载已编译固件
 
-最新固件保存在本仓库的 [Release v25.12.2-dhd.3](https://github.com/Amanchi1208/ImmortalWrt-25.12.2-DHD-x86_64/releases/tag/v25.12.2-dhd.3)，不塞进 Git 历史。`v25.12.2-dhd.2` 与 `v25.12.2-dhd.1` 保留用于回退。
+最新固件保存在本仓库的 [Release v25.12.2-dhd.4](https://github.com/Amanchi1208/ImmortalWrt-25.12.2-DHD/releases/tag/v25.12.2-dhd.4)，不塞进 Git 历史。`v25.12.2-dhd.3`、`v25.12.2-dhd.2` 与 `v25.12.2-dhd.1` 保留用于回退。
 
-从 Release 下载 `immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz`（**239,014,256 字节**，约 228 MiB）。这是 `x86/64` generic 的 **EFI 启动 + squashfs 根分区合并镜像**的 gzip 压缩文件；解压得到 `.img` 后，按现有方式写入目标磁盘。它是本次发布唯一需要下载的固件，Release 不提供 1.24 GB 的整包 ZIP 或分片；`sha256sums`、manifest 与独立验证记录随 Release 提供。
+从 Release 下载 `immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz`（**246,179,501 字节**，约 235 MiB）。这是 `x86/64` generic 的 **EFI 启动 + squashfs 根分区合并镜像**的 gzip 压缩文件；解压得到 `.img` 后，按现有方式写入目标磁盘。它是本次发布唯一需要下载的固件，Release 不提供 1.24 GB 的整包 ZIP 或分片；`sha256sums`、manifest 与独立验证记录随 Release 提供。
 
 EFI gzip 文件 SHA-256（与 Release 附件 `sha256sums` 中的对应项一致）：
 
 ```text
-d7c37ec41399fd09bf4b8b26ff9b864bbc6326c70d6ed0fa5bfcd8c6e6e6ac93
+287720c3f0708f7784c3cd36ddc58a0f8a3e582cc798c6c4458795d77e6902eb
 ```
 
-解压后 raw 镜像为 1,111,784,960 字节，SHA-256 `223ac6deb4b3eb90201307bb208feecb09d47a6ab1ac7ec499a3c873d896efe5`。本次完整 Actions artifact `dhd-immortalwrt-25.12.2-x86_64`（id `17726828383`，1,296,374,880 字节）包含全部构建输出，按 GitHub Actions 的保留策略保存在该工作流页面；Release 不提供整包。需要其他镜像格式时可从 artifact 获取，或在 Actions 页面重新运行工作流。
+解压后 raw 镜像为 1,111,784,960 字节，SHA-256 `afc3b9c64025f38d5cd2a28d6045321d0e4faeab0b1af69ee39e2b691c65ff97`。本次完整 Actions artifact `dhd-immortalwrt-25.12.2-x86_64`（id `17979751857`，1,335,721,947 字节）包含全部构建输出，按 GitHub Actions 的保留策略保存在该工作流页面；Release 不提供整包。需要其他镜像格式时可从 artifact 获取，或在 Actions 页面重新运行工作流。
 
 ## 移植与本次重编内容
 
@@ -49,7 +50,7 @@ d7c37ec41399fd09bf4b8b26ff9b864bbc6326c70d6ed0fa5bfcd8c6e6e6ac93
 
 - `homelab-os/` 是 [imetn/homelab-os](https://github.com/imetn/homelab-os) 的源码快照；`immortalwrt/homelab-os/` 是对应的 OpenWrt 本地包、procd 服务和安装说明。两个 job 在编译前会自动安装 Node 26、pnpm 12、Go 1.26.12，并运行 `bash tools/homelab-os/build-package.sh` 生成 `linux/amd64` 静态二进制和 Web 载荷（产物目录不入库）。恢复旧检查点时，workflow 会把 `CONFIG_PACKAGE_homelab-os=y` 补进 `.config`，`diy-part1.sh` 再把本地包复制进 OpenWrt 的 `package/`。
 - 包不携带真实 `site.json`、`auth.json`、`agent.env`、代理密钥或历史数据库。`verify-firmware.sh` 会核对 homelab 的二进制、Web 资源、init 脚本、manifest 和备份保留路径，并拒绝这些私有状态混进镜像。首次配置、SSH 隧道入口、升级与卸载见 [`immortalwrt/homelab-os/README.md`](immortalwrt/homelab-os/README.md)；HomeLab OS 原项目说明见 [`homelab-os/README.md`](homelab-os/README.md)。
-- CI 实际构建验证（2026-12-27）：分支 `feat/homelab-os-package` 的提交 `c0e43fb` 在 [run 52085170147](https://github.com/Amanchi1208/ImmortalWrt-25.12.2-DHD/actions/runs/52085170147) 的 `packages-image` job 中完成编译、组装、内容校验和上传；安装清单含 806 个包，明确选中 `homelab-os 1.0.0-r1`，校验脚本确认载荷完整且没有私有 HomeLab 状态。产物 `dhd-immortalwrt-25.12.2-x86_64`（1,335,721,947 字节）的 SHA-256 为 `e9e4dc308046d5e9e211f9dcb35cf0eddd32e8b72f1aaa207ad32091c5a2a83a`。这次 run 通过 `artifact_run_id` 复用上一轮 bootstrap checkpoint，因此 bootstrap job 显示 skipped；**未把该固化产物刷入设备做整机验收**。
+- CI 实际构建验证（2026-12-27）：分支 `feat/homelab-os-package` 的提交 `c0e43fb` 在 [run 52085170147](https://github.com/Amanchi1208/ImmortalWrt-25.12.2-DHD/actions/runs/52085170147) 的 `packages-image` job 中完成编译、组装、内容校验和上传；安装清单含 806 个包，明确选中 `homelab-os 1.0.0-r1`，校验脚本确认载荷完整且没有私有 HomeLab 状态。产物 `dhd-immortalwrt-25.12.2-x86_64`（1,335,721,947 字节）的 SHA-256 为 `e9e4dc308046d5e9e211f9dcb35cf0eddd32e8b72f1aaa207ad32091c5a2a83a`。这次 run 通过 `artifact_run_id` 复用上一轮 bootstrap checkpoint，因此 bootstrap job 显示 skipped。另在 PVE 创建一次性 VM100 完成隔离首启：串口进入 ImmortalWrt 25.12.2 / Linux 6.12.103，`apk info` 确认 `homelab-os 1.0.0-r1`，`build-info` 为 `source_revision=c0e43fb`，启动服务后 `/api/v1/health` 返回 `ok:true`、Web 根路径 HTTP 200；验证后已销毁 VM100、清理临时桥和测试文件，原有 VM106 未改动。详见 Release 附件 `firmware-52085170147-verification.md`。
 
 ## 使用的上游仓库
 
