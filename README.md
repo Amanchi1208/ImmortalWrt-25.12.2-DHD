@@ -49,6 +49,7 @@ d7c37ec41399fd09bf4b8b26ff9b864bbc6326c70d6ed0fa5bfcd8c6e6e6ac93
 
 - `homelab-os/` 是 [imetn/homelab-os](https://github.com/imetn/homelab-os) 的源码快照；`immortalwrt/homelab-os/` 是对应的 OpenWrt 本地包、procd 服务和安装说明。两个 job 在编译前会自动安装 Node 26、pnpm 12、Go 1.26.12，并运行 `bash tools/homelab-os/build-package.sh` 生成 `linux/amd64` 静态二进制和 Web 载荷（产物目录不入库）。恢复旧检查点时，workflow 会把 `CONFIG_PACKAGE_homelab-os=y` 补进 `.config`，`diy-part1.sh` 再把本地包复制进 OpenWrt 的 `package/`。
 - 包不携带真实 `site.json`、`auth.json`、`agent.env`、代理密钥或历史数据库。`verify-firmware.sh` 会核对 homelab 的二进制、Web 资源、init 脚本、manifest 和备份保留路径，并拒绝这些私有状态混进镜像。首次配置、SSH 隧道入口、升级与卸载见 [`immortalwrt/homelab-os/README.md`](immortalwrt/homelab-os/README.md)；HomeLab OS 原项目说明见 [`homelab-os/README.md`](homelab-os/README.md)。
+- CI 实际构建验证（2026-12-27）：分支 `feat/homelab-os-package` 的提交 `c0e43fb` 在 [run 52085170147](https://github.com/Amanchi1208/ImmortalWrt-25.12.2-DHD/actions/runs/52085170147) 的 `packages-image` job 中完成编译、组装、内容校验和上传；安装清单含 806 个包，明确选中 `homelab-os 1.0.0-r1`，校验脚本确认载荷完整且没有私有 HomeLab 状态。产物 `dhd-immortalwrt-25.12.2-x86_64`（1,335,721,947 字节）的 SHA-256 为 `e9e4dc308046d5e9e211f9dcb35cf0eddd32e8b72f1aaa207ad32091c5a2a83a`。这次 run 通过 `artifact_run_id` 复用上一轮 bootstrap checkpoint，因此 bootstrap job 显示 skipped；**未把该固化产物刷入设备做整机验收**。
 
 ## 使用的上游仓库
 
