@@ -56,6 +56,25 @@ jobs:
         sudo -E apt-get -qq clean
         sudo timedatectl set-timezone "$TZ"
 
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v4
+      with:
+        version: 12
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 26
+
+    - name: Setup Go
+      uses: actions/setup-go@v5
+      with:
+        go-version-file: homelab-os/agent/go.mod
+        cache-dependency-path: homelab-os/agent/go.sum
+
+    - name: Build HomeLab OS package payload
+      run: bash tools/homelab-os/build-package.sh
+
     - name: Display system information
       env:
         DEBIAN_FRONTEND: noninteractive
@@ -160,6 +179,25 @@ jobs:
         sudo -E apt-get -qq clean
         sudo timedatectl set-timezone "$TZ"
 
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v4
+      with:
+        version: 12
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 26
+
+    - name: Setup Go
+      uses: actions/setup-go@v5
+      with:
+        go-version-file: homelab-os/agent/go.mod
+        cache-dependency-path: homelab-os/agent/go.sum
+
+    - name: Build HomeLab OS package payload
+      run: bash tools/homelab-os/build-package.sh
+
     - name: Download firmware source code
       run: |
         git clone --depth 1 $REPO_URL -b $REPO_BRANCH openwrt
@@ -254,6 +292,12 @@ jobs:
           echo 'CONFIG_PACKAGE_libffi=y' >> openwrt/.config
           grep -q '^CONFIG_PACKAGE_libffi=y$' openwrt/.config
           echo "enabled restored libffi package in restored config"
+          # Stage1 checkpoints made before the HomeLab OS integration do not
+          # know this local package. Select it here so resumed builds include it.
+          sed -i '/^# CONFIG_PACKAGE_homelab-os is not set$/d; /^CONFIG_PACKAGE_homelab-os=/d' openwrt/.config
+          echo 'CONFIG_PACKAGE_homelab-os=y' >> openwrt/.config
+          grep -q '^CONFIG_PACKAGE_homelab-os=y$' openwrt/.config
+          echo "enabled restored homelab-os package in restored config"
           for kmod in kmod-crypto-hash kmod-crypto-crc32c kmod-lib-crc32c; do
             sed -i "/^# CONFIG_PACKAGE_${kmod} is not set$/d; /^CONFIG_PACKAGE_${kmod}=/d" openwrt/.config
             echo "CONFIG_PACKAGE_${kmod}=y" >> openwrt/.config

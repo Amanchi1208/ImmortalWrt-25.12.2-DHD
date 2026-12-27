@@ -77,7 +77,38 @@ for package in luci-theme-maofan luci-app-maofan maofan-data maofan-stun luci-ap
 	grep -Eq "^${package}[[:space:]]" "$manifest" || fail "manifest lacks ${package}"
 done
 
+# HomeLab OS must ship as a complete local package, but never with site
+# settings, authentication state, environment secrets or metrics history.
+for path in \
+	usr/local/bin/homelab-agent \
+	usr/share/homelab-os/dist/index.html \
+	usr/share/homelab-os/site.example.json \
+	usr/share/homelab-os/build-info \
+	etc/init.d/homelab-agent \
+	etc/init.d/homelab-guardian \
+	lib/upgrade/keep.d/homelab-os; do
+	[[ -e "$tmp/$path" ]] || fail "HomeLab OS payload is missing: /$path"
+done
+[[ -x "$tmp/usr/local/bin/homelab-agent" ]] || fail "HomeLab OS agent is not executable"
+[[ -L "$tmp/usr/local/bin/homelab-guard" ]] || fail "HomeLab OS guardian symlink is missing"
+[[ "$(readlink "$tmp/usr/local/bin/homelab-guard")" = "homelab-agent" ]] ||
+	fail "HomeLab OS guardian symlink has an unexpected target"
+file "$tmp/usr/local/bin/homelab-agent" | grep -q 'ELF 64-bit LSB executable, x86-64' ||
+	fail "HomeLab OS agent is not an x86-64 ELF binary"
+file "$tmp/usr/local/bin/homelab-agent" | grep -q 'statically linked' ||
+	fail "HomeLab OS agent is not statically linked"
+grep -Eq '^homelab-os[[:space:]]' "$manifest" || fail "manifest lacks homelab-os"
+for path in \
+	etc/homelab-os/site.json \
+	etc/homelab-os/auth.json \
+	etc/homelab-os/agent.env \
+	etc/homelab-os/homelab-metrics.db \
+	etc/homelab-safeops; do
+	[[ ! -e "$tmp/$path" && ! -L "$tmp/$path" ]] ||
+		fail "private HomeLab OS state was baked into the image: /$path"
+done
+
 echo "Installed package count: $(grep -c '^[^[:space:]]' "$manifest")"
 echo "Selected package versions:"
-grep -E '^(apk-openssl|apk|luci-app-openclash|luci-theme-maofan|luci-app-maofan|maofan-data|maofan-stun)[[:space:]]' "$manifest" || true
-echo "Verified: APK present, no opkg/Argon payload, MaoFan 99- hook is final and selects the default theme."
+grep -E '^(apk-openssl|apk|homelab-os|luci-app-openclash|luci-theme-maofan|luci-app-maofan|maofan-data|maofan-stun)[[:space:]]' "$manifest" || true
+echo "Verified: APK present, no opkg/Argon payload, MaoFan 99- hook is final, HomeLab OS payload is complete and no private HomeLab state was shipped."
