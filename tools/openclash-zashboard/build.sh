@@ -9,7 +9,7 @@ SDK_URL="https://downloads.immortalwrt.org/releases/25.12.2/targets/x86/64/immor
 SDK_SHA256="4d4631f134c2f27215a91aa7ef5bf9a01ea96c2450d3b8a5c38048c32462ac60"
 LUCI_COMMIT="5ee584a3bab1e8766c1adc9e0aae260ee766584d"
 OPENCLASH_UPSTREAM_VERSION="0.48.002"
-OPENCLASH_PACKAGE_VERSION="0.48.002.2"
+OPENCLASH_PACKAGE_VERSION="0.48.002.3"
 ZASHBOARD_VERSION="v3.30.0"
 ZASHBOARD_ZIP_SHA256="1f91c014e61e768240a86ad0a9bd565b247ec5a0e26b125fb5d19076682905b7"
 ZASHBOARD_RELEASE_URL="https://github.com/Zephyruso/zashboard/releases/download/${ZASHBOARD_VERSION}/dist.zip"
@@ -109,6 +109,34 @@ PY
 grep -Fq 'keep the pinned Zashboard shipped by this rebuilt package' "${PKG_DIR}/root/etc/uci-defaults/luci-openclash"
 ! grep -Fq 'cp -rf "/tmp/openclash_ui/." "/usr/share/openclash/ui/"' "${PKG_DIR}/root/etc/uci-defaults/luci-openclash"
 
+echo "== Remove untracked runtime Zashboard files before APK extraction =="
+# A runtime dashboard update writes files that are not owned by the old APK.
+# apk replaces package-owned files but does not remove those extra files.
+# Drop the old Zashboard directory in preinst after the backup; the payload
+# then recreates it with exactly the pinned official release. The config
+# backup is untouched and our uci-defaults patch discards only its UI copy.
+python3 - "${PKG_MAKEFILE}" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text()
+marker = "define Package/$(PKG_NAME)/preinst"
+start = text.index(marker)
+end = text.index("\nendef", start) + len("\nendef")
+block = text[start:end]
+backup = '\t\tcp -rf "/usr/share/openclash/ui" "/tmp/openclash_ui" >/dev/null 2>&1\n'
+if block.count(backup) != 1:
+    raise SystemExit("ERROR: OpenClash preinst UI backup line not found exactly once")
+cleanup = '\t\trm -rf "/usr/share/openclash/ui/zashboard" >/dev/null 2>&1\n'
+block = block.replace(backup, backup + cleanup)
+text = text[:start] + block + text[end:]
+if text.count(cleanup) != 1:
+    raise SystemExit("ERROR: expected exactly one preinst Zashboard cleanup")
+path.write_text(text)
+PY
+grep -Fq 'rm -rf "/usr/share/openclash/ui/zashboard"' "${PKG_MAKEFILE}"
+
 echo "== Compile only luci-app-openclash using the official SDK =="
 mkdir -p "${SDK_DIR}/package/custom"
 rm -rf "${SDK_DIR}/package/custom/luci-app-openclash"
@@ -144,7 +172,7 @@ cp -a "${APK}" "${OUT_DIR}/${APK_NAME}"
   echo "sdk_sha256=${SDK_SHA256}"
   echo "recipe_commit=${GITHUB_SHA:-local}"
   echo "built_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "packaging_patch=discard pre-upgrade openclash_ui backup; keep bundled Zashboard"
+  echo "packaging_patch=discard pre-upgrade openclash_ui backup; remove untracked old Zashboard files in preinst; keep bundled official Zashboard"
 } > "${OUT_DIR}/build-info.txt"
 
 echo "== Built package =="
