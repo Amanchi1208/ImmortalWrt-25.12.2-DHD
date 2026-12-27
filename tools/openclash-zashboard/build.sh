@@ -9,7 +9,7 @@ SDK_URL="https://downloads.immortalwrt.org/releases/25.12.2/targets/x86/64/immor
 SDK_SHA256="4d4631f134c2f27215a91aa7ef5bf9a01ea96c2450d3b8a5c38048c32462ac60"
 LUCI_COMMIT="5ee584a3bab1e8766c1adc9e0aae260ee766584d"
 OPENCLASH_UPSTREAM_VERSION="0.48.002"
-OPENCLASH_PACKAGE_VERSION="0.48.002.1"
+OPENCLASH_PACKAGE_VERSION="0.48.002.2"
 ZASHBOARD_VERSION="v3.30.0"
 ZASHBOARD_ZIP_SHA256="1f91c014e61e768240a86ad0a9bd565b247ec5a0e26b125fb5d19076682905b7"
 ZASHBOARD_RELEASE_URL="https://github.com/Zephyruso/zashboard/releases/download/${ZASHBOARD_VERSION}/dist.zip"
@@ -76,6 +76,39 @@ cp -a "${WORK_DIR}/zashboard-unzip/dist/." "${ZASH_DIR}/"
 test "$(find "${ZASH_DIR}" -type f | wc -l)" -eq 322
 grep -Fq 'index-dYB51AKU.js' "${ZASH_DIR}/index.html"
 
+echo "== Patch the package upgrade hook to keep the bundled Zashboard =="
+# OpenClash's preinst copies the installed UI to /tmp/openclash_ui, and its
+# uci-defaults hook restores that copy after the package payload is unpacked.
+# On a router whose runtime updater already replaced Zashboard, that restore
+# overwrites our pinned release with the old 32-file gh-pages build. Keep the
+# packaged UI instead (config/rule restoration remains untouched).
+python3 - "${PKG_DIR}/root/etc/uci-defaults/luci-openclash" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text()
+pattern = re.compile(
+    r'^\t#ui\n\tif \[ -d "/tmp/openclash_ui/" \]; then\n.*?^\tfi\n',
+    re.MULTILINE | re.DOTALL,
+)
+replacement = (
+    "\t#ui: keep the pinned Zashboard shipped by this rebuilt package.\n"
+    "\t#Discard the pre-upgrade UI backup instead of copying it over the\n"
+    "\t#new package files (config restoration above still takes place).\n"
+    '\trm -rf "/tmp/openclash_ui/" >/dev/null 2>&1\n'
+)
+text, count = pattern.subn(replacement, text)
+if count != 1:
+    raise SystemExit(f"ERROR: expected one #ui restore block, patched {count}")
+if 'cp -rf "/tmp/openclash_ui/." "/usr/share/openclash/ui/"' in text:
+    raise SystemExit("ERROR: stale UI restore remained after patching")
+path.write_text(text)
+PY
+grep -Fq 'keep the pinned Zashboard shipped by this rebuilt package' "${PKG_DIR}/root/etc/uci-defaults/luci-openclash"
+! grep -Fq 'cp -rf "/tmp/openclash_ui/." "/usr/share/openclash/ui/"' "${PKG_DIR}/root/etc/uci-defaults/luci-openclash"
+
 echo "== Compile only luci-app-openclash using the official SDK =="
 mkdir -p "${SDK_DIR}/package/custom"
 rm -rf "${SDK_DIR}/package/custom/luci-app-openclash"
@@ -111,6 +144,7 @@ cp -a "${APK}" "${OUT_DIR}/${APK_NAME}"
   echo "sdk_sha256=${SDK_SHA256}"
   echo "recipe_commit=${GITHUB_SHA:-local}"
   echo "built_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "packaging_patch=discard pre-upgrade openclash_ui backup; keep bundled Zashboard"
 } > "${OUT_DIR}/build-info.txt"
 
 echo "== Built package =="

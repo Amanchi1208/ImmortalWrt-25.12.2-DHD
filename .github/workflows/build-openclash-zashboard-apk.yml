@@ -32,7 +32,7 @@ jobs:
       - name: Upload OpenClash package and checksums
         uses: actions/upload-artifact@v4
         with:
-          name: openclash-zashboard-v3.30.0
+          name: openclash-zashboard-0.48.002.2-v3.30.0
           path: openclash-zashboard-out/*
           if-no-files-found: error
           retention-days: 30
