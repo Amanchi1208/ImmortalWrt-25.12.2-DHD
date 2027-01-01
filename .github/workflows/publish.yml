@@ -70,9 +70,12 @@ jobs:
           RELEASE_TITLE: ${{ inputs.release_title }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" release-assets/* \
+          mapfile -d '' -t assets < <(find release-assets -maxdepth 1 -type f -print0 | sort -z)
+          (( ${#assets[@]} > 0 ))
+          printf 'Uploading %d files\n' "${#assets[@]}"
+          gh release create "$TAG" "${assets[@]}" \
             --target "$SOURCE_SHA" \
             --title "$RELEASE_TITLE" \
             --notes-file docs/release-notes-25.12.3-dhd.1.md \
             --latest
-          gh release view "$TAG" --json tagName,url,isLatest,assets
+          gh release view "$TAG" --json tagName,url,isDraft,assets
