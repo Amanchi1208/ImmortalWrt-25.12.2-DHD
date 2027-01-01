@@ -1,0 +1,78 @@
+name: Publish tested DHD firmware
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Successful x86_64 build run whose artifact should be published
+        required: true
+        default: '53136369665'
+      tag:
+        description: Release tag (created at source_sha)
+        required: true
+        default: 'v25.12.3-dhd.1'
+      source_sha:
+        description: Commit for the tag and release notes (must descend from the build commit)
+        required: true
+      release_title:
+        description: GitHub Release title
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release metadata
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+
+      - name: Download the verified build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dhd-immortalwrt-25.12.3-x86_64
+          path: release-assets
+          run-id: ${{ inputs.source_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check release identity, assets and checksums
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          git merge-base --is-ancestor 0cb1097c147134fe21c1e00bb36114ae1433ac3e HEAD
+          cd release-assets
+          ls -lh .
+          test -s immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz
+          test -s immortalwrt-x86-64-generic-squashfs-combined.img.gz
+          test -s immortalwrt-x86-64-generic.manifest
+          test -s sha256sums
+          sha256sum -c sha256sums
+          grep -q 'homelab-os' immortalwrt-x86-64-generic.manifest
+          grep -q 'luci-app-openclash' immortalwrt-x86-64-generic.manifest
+          echo "Release artifact from run ${SOURCE_RUN_ID} is intact."
+
+      - name: Create and populate the GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          RELEASE_TITLE: ${{ inputs.release_title }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" release-assets/* \
+            --target "$SOURCE_SHA" \
+            --title "$RELEASE_TITLE" \
+            --notes-file docs/release-notes-25.12.3-dhd.1.md \
+            --latest
+          gh release view "$TAG" --json tagName,url,isLatest,assets
