@@ -12,7 +12,7 @@ define Package/homelab-os
   SECTION:=admin
   CATEGORY:=Administration
   TITLE:=HomeLab OS local gateway console
-  DEPENDS:=@TARGET_x86_64
+  DEPENDS:=@TARGET_x86_64 +luci-base +haproxy
 endef
 
 define Package/homelab-os/description
@@ -40,11 +40,16 @@ define Package/homelab-os/install
 	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
 	$(INSTALL_DIR) $(1)/etc/homelab-os
+	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/controller
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/usr/local/bin/homelab-agent $(1)/usr/local/bin/homelab-agent
 	$(LN) homelab-agent $(1)/usr/local/bin/homelab-guard
 	$(CP) $(PKG_BUILD_DIR)/usr/share/homelab-os/. $(1)/usr/share/homelab-os/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/etc/init.d/homelab-agent $(1)/etc/init.d/homelab-agent
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/etc/init.d/homelab-guardian $(1)/etc/init.d/homelab-guardian
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/etc/init.d/homelab-https $(1)/etc/init.d/homelab-https
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/etc/uci-defaults/90-homelab-https $(1)/etc/uci-defaults/90-homelab-https
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/usr/lib/lua/luci/controller/homelab_os.lua $(1)/usr/lib/lua/luci/controller/homelab_os.lua
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/lib/upgrade/keep.d/homelab-os $(1)/lib/upgrade/keep.d/homelab-os
 endef
 

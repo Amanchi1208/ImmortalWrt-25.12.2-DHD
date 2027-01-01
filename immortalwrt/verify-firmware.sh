@@ -84,8 +84,12 @@ for path in \
 	usr/share/homelab-os/dist/index.html \
 	usr/share/homelab-os/site.example.json \
 	usr/share/homelab-os/build-info \
+	usr/share/homelab-os/haproxy-homelab.cfg \
 	etc/init.d/homelab-agent \
 	etc/init.d/homelab-guardian \
+	etc/init.d/homelab-https \
+	etc/uci-defaults/90-homelab-https \
+	usr/lib/lua/luci/controller/homelab_os.lua \
 	lib/upgrade/keep.d/homelab-os; do
 	[[ -e "$tmp/$path" ]] || fail "HomeLab OS payload is missing: /$path"
 done
@@ -98,6 +102,13 @@ file "$tmp/usr/local/bin/homelab-agent" | grep -q 'ELF 64-bit LSB executable, x8
 file "$tmp/usr/local/bin/homelab-agent" | grep -q 'statically linked' ||
 	fail "HomeLab OS agent is not statically linked"
 grep -Eq '^homelab-os[[:space:]]' "$manifest" || fail "manifest lacks homelab-os"
+grep -Eq '^haproxy[[:space:]]' "$manifest" || fail "manifest lacks haproxy"
+grep -q 'bind 0.0.0.0:8443 ssl' "$tmp/usr/share/homelab-os/haproxy-homelab.cfg" ||
+	fail "HomeLab HTTPS reverse proxy listener is missing"
+grep -q 'entry({"admin", "services", "homelab-os"}' "$tmp/usr/lib/lua/luci/controller/homelab_os.lua" ||
+	fail "HomeLab OS LuCI menu entry is missing"
+grep -q 'homelab-https enable' "$tmp/etc/uci-defaults/90-homelab-https" ||
+	fail "HomeLab HTTPS first-boot hook does not enable its service"
 for path in \
 	etc/homelab-os/site.json \
 	etc/homelab-os/auth.json \

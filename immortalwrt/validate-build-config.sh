@@ -48,18 +48,11 @@ grep -qx 'uci -q set luci.main.mediaurlbase=/luci-static/maofan' "$theme_hook" |
 [[ ! -e "${theme_hook%/*}/30-luci-theme-maofan" ]] ||
 	fail "stale MaoFan hook would race with the final 99- hook"
 
-batman_hacks="$source_root/feeds/packages/net/batman-adv/src/compat-hacks.h"
-grep -q '^PKG_VERSION:=2026\.3$' "$source_root/feeds/packages/net/batman-adv/Makefile" ||
-	fail "batman-adv is not pinned to the compatible 2026.3 recipe"
-grep -q '^#include <linux/crc32c.h>$' "$batman_hacks" ||
-	fail "batman-adv compat header lacks the pre-6.15 crc32c include"
-grep -Eq '^[[:space:]]*DEPENDS:=.*\+kmod-lib-crc32c([[:space:]]|$)' \
-	"$source_root/feeds/packages/net/batman-adv/Makefile" ||
-	fail "batman-adv recipe does not depend on kmod-lib-crc32c for its libcrc32c.ko reference"
-for required_kmod in kmod-crypto-hash kmod-crypto-crc32c kmod-lib-crc32c; do
-	grep -qx "CONFIG_PACKAGE_${required_kmod}=y" "$cfg" ||
-		fail "required batman-adv runtime dependency is not selected: ${required_kmod}"
-done
+batman_makefile="$source_root/feeds/routing/batman-adv/Makefile"
+grep -q '^PKG_VERSION:=2025\.4$' "$batman_makefile" ||
+	fail "routing batman-adv is not pinned to the Linux-6.12-compatible 2025.4 recipe"
+grep -qx 'CONFIG_PACKAGE_kmod-batman-adv=y' "$cfg" ||
+	fail "required batman-adv kernel module is not selected"
 
 
 # LuCI at the refreshed feed pin requires ucode >= 2026.02.27.  The base
