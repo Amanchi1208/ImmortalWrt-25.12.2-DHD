@@ -14,7 +14,7 @@ on:
 
 env:
   REPO_URL: https://github.com/immortalwrt/immortalwrt
-  REPO_BRANCH: v25.12.2
+  REPO_BRANCH: v25.12.3
   CONFIG_FILE: immortalwrt/x86_64/defconfig
   DIY_P1_SH: immortalwrt/diy-part1.sh
   DIY_P2_SH: immortalwrt/diy-part2.sh
@@ -277,10 +277,8 @@ jobs:
           echo 'stale batman-adv build directory survived cleanup' >&2
           exit 1
         fi
-        grep -Eq '^[[:space:]]*#include[[:space:]]+<linux/crc32c\.h>' \
-          openwrt/feeds/packages/net/batman-adv/src/compat-hacks.h
-        grep -Eq '^[[:space:]]*DEPENDS:=.*\+kmod-lib-crc32c([[:space:]]|$)' \
-          openwrt/feeds/packages/net/batman-adv/Makefile
+        grep -q '^PKG_VERSION:=2025\.4$' \
+          openwrt/feeds/routing/batman-adv/Makefile
         find openwrt/bin openwrt/staging_dir -name '*batman-adv*' \
           -exec rm -rf {} + 2>/dev/null || true
         # Older checkpoints were made before the restored libffi recipe existed,
@@ -471,7 +469,7 @@ jobs:
     - name: Upload firmware artifact
       uses: actions/upload-artifact@v4
       with:
-        name: dhd-immortalwrt-25.12.2-x86_64
+        name: dhd-immortalwrt-25.12.3-x86_64
         path: openwrt/bin/targets/x86/64/*
         if-no-files-found: error
         retention-days: 7

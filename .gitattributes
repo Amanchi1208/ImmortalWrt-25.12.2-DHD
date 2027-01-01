@@ -1,0 +1,6 @@
+*.sh text eol=lf
+*.lua text eol=lf
+*.cfg text eol=lf
+*.yml text eol=lf
+immortalwrt/homelab-os/files/etc/init.d/* text eol=lf
+immortalwrt/homelab-os/files/etc/uci-defaults/* text eol=lf

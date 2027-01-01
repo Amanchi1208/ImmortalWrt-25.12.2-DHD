@@ -124,18 +124,23 @@ if (
     xray_link.symlink_to("../../../feeds/packages/net/xray-core")
     print(f"linked official xray-core feed package: {xray_link}")
 
-# The reconciled official packages feed moved its default from Go 1.26 to
-# 1.27.5 (golang1.27) and Xray-core moved to 26.11.9 with it. Fail loudly if a
-# stale feed is accidentally restored instead of silently building with an
-# incompatible Go 1.26 toolchain.
+# v25.12.3 moved the packages default back to Go 1.26, while its Xray-core
+# recipe explicitly builds with the still-shipped golang1.27. Check both the
+# selected default and the explicit Xray toolchain so a stale feed cannot pass.
 golang_values = Path("feeds/packages/lang/golang/golang-values.mk")
 if golang_values.is_file():
-    if "GO_DEFAULT_VERSION:=1.27" not in golang_values.read_text(encoding="utf-8"):
+    if "GO_DEFAULT_VERSION:=1.26" not in golang_values.read_text(encoding="utf-8"):
         raise SystemExit(
-            "DHD 25.12 compatibility: refreshed feed no longer selects Go 1.27; "
-            "reconcile the Go/toolchain pins before building"
+            "DHD 25.12 compatibility: refreshed feed does not select the "
+            "expected Go 1.26 default; reconcile the Go/toolchain pins first"
         )
-    print("verified refreshed Go default: 1.27")
+    xray_makefile = Path("feeds/packages/net/xray-core/Makefile")
+    if xray_makefile.is_file() and "golang1.27/host" in xray_makefile.read_text(encoding="utf-8"):
+        if not Path("feeds/packages/lang/golang/golang1.27/Makefile").is_file():
+            raise SystemExit(
+                "DHD 25.12 compatibility: Xray needs golang1.27 but the feed lacks it"
+            )
+    print("verified Go default 1.26 and Xray's explicit golang1.27 toolchain")
 else:
     print(f"golang feed values not present; skipped Go version check: {golang_values}")
 
@@ -336,39 +341,19 @@ else:
     print(f"already prepared or not cloned yet: {new_mosdns}")
 PY
 
-# The refreshed packages feed moved batman-adv to 2026.4, which requires
-# Linux >= 6.18.60; ImmortalWrt 25.12.2 is still on Linux 6.12.103.  Its
-# 2026.3-r3 compat shim had also dropped the < 6.15 crc32c include
-# (upstream commit 0c7944ab1285), so 2026.3-r3 still fails here.  Keep the
-# rest of the refreshed feed, but restore the last compatible 2026.3-r2
-# recipe AND its complete compat-hacks.h from parent 7a36244fa55f.
-batman_feed_dir="feeds/packages/net/batman-adv"
-batman_makefile="$batman_feed_dir/Makefile"
-batman_hacks="$batman_feed_dir/src/compat-hacks.h"
+# The v25.12.3 packages feed no longer carries batman-adv. The refreshed
+# routing feed supplies the kernel-6.12-compatible 2025.4 recipe directly, so
+# do not overlay the older 2026.3 compatibility copy in this tree.
+batman_makefile="feeds/routing/batman-adv/Makefile"
 if [ ! -f "$batman_makefile" ]; then
-    echo "DHD 25.12 compatibility: batman-adv feed recipe not found" >&2
+    echo "DHD 25.12 compatibility: routing batman-adv recipe not found" >&2
     exit 1
 fi
-if grep -q '^PKG_VERSION:=2026\.4$' "$batman_makefile"; then
-    install -m 0644 "$DHD_SCRIPT_DIR/batman-adv-compat/Makefile" \
-        "$batman_makefile"
-    install -m 0644 "$DHD_SCRIPT_DIR/batman-adv-compat/src/compat-hacks.h" \
-        "$batman_hacks"
-    echo "restored kernel-6.12-compatible batman-adv 2026.3-r2 recipe"
-elif grep -q '^PKG_VERSION:=2026\.3$' "$batman_makefile"; then
-    echo "already prepared: batman-adv 2026.3"
-else
-    echo "DHD 25.12 compatibility: unexpected batman-adv feed version" >&2
+if ! grep -q '^PKG_VERSION:=2025\.4$' "$batman_makefile"; then
+    echo "DHD 25.12 compatibility: unexpected routing batman-adv version" >&2
     exit 1
 fi
-grep -q '^#include <linux/crc32c.h>$' "$batman_hacks" || {
-    echo "DHD 25.12 compatibility: batman-adv compat header lacks crc32c include" >&2
-    exit 1
-}
-grep -Eq '^[[:space:]]*DEPENDS:=.*\+kmod-lib-crc32c([[:space:]]|$)' "$batman_makefile" || {
-    echo "DHD 25.12 compatibility: batman-adv recipe lacks kmod-lib-crc32c dependency" >&2
-    exit 1
-}
+echo "using routing feed batman-adv 2025.4 for Linux 6.12"
 
 # The refreshed LuCI feed requires ucode >= 2026.02.27, but the ImmortalWrt
 # v25.12.2 base still carries the 2026.01.16 recipe.  Its old C23 warnings

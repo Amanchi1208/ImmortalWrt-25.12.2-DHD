@@ -1,0 +1,21 @@
+#!/bin/sh
+# Recreate the narrow LAN rule on first boot and enable the HTTPS edge.
+
+rule_name='Allow-LAN-HomeLab-HTTPS'
+
+if [ -f /etc/config/firewall ]; then
+	if ! uci -q show firewall | grep -Fq ".name='$rule_name'"; then
+		rule="$(uci add firewall rule)"
+		uci set firewall.$rule.name="$rule_name"
+		uci set firewall.$rule.src='lan'
+		uci set firewall.$rule.proto='tcp'
+		uci set firewall.$rule.dest_port='8443'
+		uci set firewall.$rule.target='ACCEPT'
+		uci set firewall.$rule.family='ipv4'
+		uci set firewall.$rule.enabled='1'
+		uci commit firewall
+	fi
+fi
+
+[ -x /etc/init.d/homelab-https ] && /etc/init.d/homelab-https enable
+exit 0
